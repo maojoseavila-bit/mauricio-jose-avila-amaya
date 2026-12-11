@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>APP INTERHERD</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2e6b34">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+  :root { --verde:#2e6b34; --gris:#f2f2f2; --borde:#c8c8c8; --rojo:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial, Helvetica, sans-serif; background:var(--gris); color:#222; }
+  header { background:var(--verde); color:#fff; padding:calc(12px + env(safe-area-inset-top)) 16px 12px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:18px; margin:0; }
+  #red { font-size:13px; padding:3px 8px; border-radius:10px; background:#ffffff33; }
+  main { padding:12px; max-width:520px; margin:auto; }
+  .tarjeta { background:#fff; border-radius:10px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px #0002; }
+  label { display:block; font-weight:bold; font-size:14px; margin:10px 0 4px; }
+  input, select, textarea { width:100%; font-size:18px; padding:10px; border:1px solid var(--borde); border-radius:8px; background:#fff; text-transform:uppercase; }
+  input[type=date] { text-transform:none; }
+  .fila { display:flex; gap:8px; }
+  .fila > div { flex:1; }
+  .opciones { display:flex; gap:6px; flex-wrap:wrap; }
+  .opciones button { flex:1; min-width:30%; padding:10px 4px; font-size:14px; border:1px solid var(--borde); border-radius:8px; background:#fff; }
+  .opciones button.sel { background:var(--verde); color:#fff; border-color:var(--verde); }
+  button.grande { width:100%; padding:14px; font-size:19px; font-weight:bold; color:#fff; background:var(--verde); border:0; border-radius:10px; margin-top:14px; }
+  button.sec { background:#666; }
+  .resumen { font-size:20px; line-height:1.5; }
+  .resumen b { display:inline-block; min-width:105px; font-size:15px; color:#555; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { border-bottom:1px solid #ddd; padding:6px 4px; text-align:left; }
+  .pend { color:var(--rojo); font-weight:bold; }
+  .ok { color:var(--verde); }
+  .aviso { background:#fff3cd; border:1px solid #e0c36b; padding:8px; border-radius:8px; font-size:14px; margin-top:8px; }
+  .oculto { display:none; }
+  #ficha { margin-top:8px; border:2px solid var(--verde); border-radius:10px; padding:10px; font-size:15px; line-height:1.45; }
+  #ficha.alerta { border-color:var(--rojo); }
+  #ficha .titulo { font-size:20px; font-weight:bold; }
+  #ficha .etq { color:#555; }
+  #ficha .banda { margin-top:6px; padding:6px 8px; border-radius:6px; font-weight:bold; }
+  .b-rojo { background:#fde2e0; color:var(--rojo); }
+  .b-verde { background:#e3f1e4; color:var(--verde); }
+  .b-amar { background:#fff3cd; color:#7a5b00; }
+  #sugerencias button { flex:0 0 auto; min-width:0; padding:6px 10px; }
+  #msg { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#222; color:#fff; padding:12px 18px; border-radius:20px; font-size:16px; display:none; }
+</style>
+</head>
+<body>
+<header><h1>APP INTERHERD</h1><span id="red">…</span></header>
+<main>
+
+  <!-- Entrada con código personal -->
+  <section class="tarjeta oculto" id="login">
+    <div style="font-weight:bold">Entrar</div>
+    <label>Código personal</label>
+    <input id="codigo" autocomplete="off" placeholder="EJ. K7P2QX">
+    <button class="grande" id="btnEntrar">Entrar</button>
+  </section>
+
+  <section class="tarjeta oculto" id="quien">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div><div id="quienNombre" style="font-weight:bold;font-size:18px"></div><div id="quienFinca" style="color:#555"></div></div>
+      <button type="button" id="salir" style="border:1px solid #ccc;background:#fff;border-radius:8px;padding:6px 10px">Salir</button>
+    </div>
+    <select id="fincaSel" class="oculto" style="margin-top:8px"></select>
+  </section>
+
+  <!-- PASO 2: el servicio -->
+  <section class="tarjeta oculto" id="formulario">
+    <div class="fila">
+      <div><label>Fecha del servicio</label><input type="date" id="fecha"></div>
+    </div>
+    <label>Número de la vaca (escriba para consultar)</label>
+    <input id="numero" autocomplete="off" placeholder="EJ. 1206 S3">
+    <div id="sugerencias" class="opciones" style="margin-top:6px"></div>
+    <div id="ficha" class="oculto"></div>
+    <label>Inseminador</label>
+    <select id="insem"></select>
+    <label>Toro</label>
+    <select id="toro"></select>
+    <input id="toroOtro" class="oculto" placeholder="ESCRIBA EL TORO">
+    <label>Tipo</label>
+    <div class="opciones" id="tipo">
+      <button type="button" data-v="IA" class="sel">IA</button>
+      <button type="button" data-v="DOBLE SERVICIO">Doble servicio</button>
+      <button type="button" data-v="MONTA">Monta</button>
+    </div>
+    <label>Observaciones (opcional)</label>
+    <textarea id="obs" rows="2"></textarea>
+    <button class="grande" id="revisar">Revisar y guardar</button>
+  </section>
+
+  <!-- Confirmación -->
+  <section class="tarjeta oculto" id="confirmar">
+    <div style="font-weight:bold;margin-bottom:8px">¿Está bien?</div>
+    <div class="resumen" id="resumen"></div>
+    <div class="aviso oculto" id="avisoFecha"></div>
+    <button class="grande" id="guardar">Sí, guardar</button>
+    <button class="grande sec" id="corregir">Corregir</button>
+  </section>
+
+  <!-- Servicios de la finca (todos los que se registraron, de cualquier persona) -->
+  <section class="tarjeta oculto" id="servFinca">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-weight:bold">Servicios de la finca <span id="sfFinca" style="font-weight:normal;color:#555"></span></div>
+      <button type="button" id="sfAct" style="border:1px solid #ccc;background:#fff;border-radius:8px;padding:6px 10px">Actualizar</button>
+    </div>
+    <div style="font-size:12px;color:#777;margin:4px 0">Últimos 45 días · <span id="sfHora"></span></div>
+    <table><thead><tr><th>Fecha</th><th>Número</th><th>Toro</th><th>Insem.</th><th>InterHerd</th></tr></thead><tbody id="sfTabla"></tbody></table>
+  </section>
+
+  <!-- Lo registrado en este celular -->
+  <section class="tarjeta">
+    <div style="font-weight:bold">Registrados en este celular <span id="pendTxt" class="pend"></span></div>
+    <table><thead><tr><th>Fecha</th><th>Número</th><th>Toro</th><th></th></tr></thead><tbody id="hist"></tbody></table>
+  </section>
+</main>
+<div id="msg"></div>
+
+<script>
+// ---------- almacenamiento local (sirve sin señal) ----------
+const LS = { get:(k,d)=>{ try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } },
+             set:(k,v)=>localStorage.setItem(k, JSON.stringify(v)) };
+const $ = id => document.getElementById(id);
+const OTRO = '— OTRO (escribir) —';
+let tipo = 'IA';
+let enviando = false;
+
+// Servidor: Apps Script (misma hoja APP SERVICIOS). POST con text/plain para evitar preflight CORS.
+const API = 'https://script.google.com/macros/s/AKfycbxEFi8dJmfZ4o8VT1SPlw9IW5-DJX25b9xMc_DdNmxFi3hqKYizk84O8toWJbBna1CQ/exec';
+async function llamar(fn, ...args) {
+  if (window.PRUEBA) return pruebaLocal(fn, args);
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 45000);
+  try {
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow', signal: ctrl.signal });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    return j.data;
+  } finally { clearTimeout(t); }
+}
+function pruebaLocal(fn, args) {
+  return new Promise((res, rej) => {
+    const P = window.PRUEBA;
+    const a = P.codigos[String(args[0] || '').toUpperCase()];
+    if (!a) return rej(new Error('CODIGO NO VALIDO'));
+    if (fn === 'entrar') return res({ operario: a.operario, fincas: a.fincas, inseminadores: a.inseminadores || [a.operario], insemPorFinca: P.insemPorFinca || {}, toros: P.toros, operarios: P.operarios || [a.operario] });
+    if (fn === 'obtenerVacas') return res(P.vacas);
+    if (fn === 'serviciosFinca') return res(P.servicios || []);
+    if (fn === 'guardarServicios') return navigator.onLine ? res(args[1].map(s => s.id)) : rej('sin red');
+  });
+}
+let yo = LS.get('yo', null);   // {codigo, operario, finca, toros}
+
+function llenar(sel, items, guardado) {
+  sel.innerHTML = '';
+  ['', ...items, OTRO].forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v || 'Seleccione…'; sel.appendChild(o); });
+  if (guardado) {
+    if (items.includes(guardado)) sel.value = guardado; else if (guardado !== '') sel.value = OTRO;
+  }
+}
+function valorDe(selId, otroId) { const s = $(selId); return s.value === OTRO ? $(otroId).value.trim().toUpperCase() : s.value; }
+function mostrarOtro(selId, otroId) { $(otroId).classList.toggle('oculto', $(selId).value !== OTRO); }
+
+function mostrarSesion() {
+  const dentro = !!yo;
+  $('login').classList.toggle('oculto', dentro);
+  ['quien','formulario','servFinca'].forEach(id => $(id).classList.toggle('oculto', !dentro));
+  if (!dentro) return;
+  $('quienNombre').textContent = yo.operario;
+  const fs = yo.fincas || [];
+  if (!fs.includes(yo.finca)) yo.finca = fs[0];
+  $('quienFinca').textContent = fs.length > 1 ? 'Finca:' : 'Finca ' + yo.finca;
+  const sel = $('fincaSel'); sel.innerHTML = '';
+  fs.forEach(f => { const o = document.createElement('option'); o.value = f; o.textContent = f; sel.appendChild(o); });
+  sel.value = yo.finca; sel.classList.toggle('oculto', fs.length < 2);
+  llenarInsem();
+  // los toros usados últimamente en este celular salen primero
+  const rec = LS.get('torosRecientes', []).filter(t => (yo.toros || []).includes(t));
+  llenar($('toro'), [...rec, ...(yo.toros || []).filter(t => !rec.includes(t))], LS.get('ultimoToro', ''));
+  mostrarOtro('toro','toroOtro');
+  pintarFinca();
+}
+// inseminadores: primero los de la finca elegida, luego todos los demás
+function llenarInsem() {
+  const ins = $('insem'); ins.innerHTML = '';
+  const deFinca = (yo.insemPorFinca || {})[yo.finca] || yo.inseminadores || [];
+  const suyos = deFinca.filter(o => (yo.operarios || []).includes(o));
+  [...suyos, ...(yo.operarios || []).filter(o => !suyos.includes(o))].forEach((o, i) => {
+    if (i === suyos.length && suyos.length) { const sep = document.createElement('option'); sep.disabled = true; sep.textContent = '──────────'; ins.appendChild(sep); } const op = document.createElement('option'); op.value = o; op.textContent = o; ins.appendChild(op); });
+  const insGuardado = LS.get('ultimoInsem', '');
+  ins.value = suyos.includes(insGuardado) ? insGuardado : (suyos[0] || ((yo.operarios || []).includes(insGuardado) ? insGuardado : ''));
+}
+async function entrar(codigo) {
+  codigo = String(codigo || '').trim().toUpperCase();
+  if (!codigo) return;
+  try {
+    const r = await llamar('entrar', codigo);
+    if (yo && yo.codigo !== codigo) { localStorage.removeItem('vacas'); }
+    const antes = yo && yo.finca;
+    yo = Object.assign({ codigo, finca: antes }, r); LS.set('yo', yo);
+    mostrarSesion(); bajarVacas(); enviar(); verFinca();
+  } catch (e) {
+    if (String(e && e.message || e).includes('CODIGO')) { yo = null; localStorage.removeItem('yo'); mostrarSesion(); aviso('Código no válido'); }
+    else if (yo) { mostrarSesion(); }   // sin señal: sigue con la sesión guardada
+    else aviso('Sin señal. Intente de nuevo.');
+  }
+}
+$('fincaSel').addEventListener('change', () => { yo.finca = $('fincaSel').value; LS.set('yo', yo); llenarInsem(); buscar(); pintarFinca(); verFinca(); });
+$('btnEntrar').addEventListener('click', () => entrar($('codigo').value));
+$('salir').addEventListener('click', () => {
+  if (LS.get('hist', []).some(h => !h.enviado)) return aviso('Hay servicios sin enviar. Espere señal antes de salir.');
+  yo = null; ['yo','vacas','hist'].forEach(k => localStorage.removeItem(k)); Object.keys(localStorage).filter(k => k.startsWith('sf_')).forEach(k => localStorage.removeItem(k)); mostrarSesion();
+});
+
+function hoyISO() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
+function fmt(iso) { const p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0].slice(2); }
+function aviso(t) { const m = $('msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(m._t); m._t = setTimeout(() => m.style.display = 'none', 2500); }
+
+// ---------- consulta de vacas (Listado post chequeo) ----------
+const norm = t => String(t || '').toUpperCase().replace(/[\s.\-]/g, '');
+function vacasFinca() { return LS.get('vacas', []).filter(v => v.FINCA === (yo && yo.finca)); }
+function bajarVacas() {
+  if (!yo) return;
+  llamar('obtenerVacas', yo.codigo).then(v => { LS.set('vacas', v || []); buscar(); }).catch(() => {});
+}
+function diasDesde(ddmmaa) {
+  const p = String(ddmmaa).split('/'); if (p.length !== 3) return null;
+  const d = new Date(2000 + Number(p[2]), Number(p[1]) - 1, Number(p[0]));
+  return Math.round((new Date(hoyISO() + 'T00:00') - d) / 86400000);
+}
+function buscar() {
+  const q = norm($('numero').value), sug = $('sugerencias'), fi = $('ficha');
+  sug.innerHTML = ''; fi.classList.add('oculto');
+  if (!q) return;
+  const vacas = vacasFinca();
+  if (!vacas.length) return;
+  const exacta = vacas.find(v => norm(v.NUMERO) === q);
+  if (exacta) return ficha(exacta);
+  const parecidas = vacas.filter(v => norm(v.NUMERO).startsWith(q)).slice(0, 8);
+  parecidas.forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.textContent = v.NUMERO;
+    b.onclick = () => { $('numero').value = v.NUMERO; buscar(); }; sug.appendChild(b); });
+  if (!parecidas.length && q.length >= 3) {
+    fi.className = 'alerta'; fi.innerHTML = '';
+    const d = document.createElement('div'); d.className = 'banda b-rojo';
+    d.textContent = 'No está en el listado de ' + yo.finca + '. Revise el número.'; fi.appendChild(d);
+  }
+}
+function ficha(v) {
+  const fi = $('ficha'); fi.innerHTML = ''; fi.className = '';
+  const t = document.createElement('div'); t.className = 'titulo'; t.textContent = v.NUMERO + '  ·  ' + (v.GRUPO || ''); fi.appendChild(t);
+  const dpp = v['FECHA ULT PARTO'] ? diasDesde(v['FECHA ULT PARTO']) : null;
+  const ds = v['ULT SERVICIO'] ? diasDesde(v['ULT SERVICIO']) : null;
+  const lin = [
+    ['Estado', (v['EST FERT'] || '—') + (v['EST LAC'] ? ' · ' + v['EST LAC'] : '')],
+    ['Días posparto hoy', dpp != null ? dpp + ' (parto ' + v['FECHA ULT PARTO'] + ', ' + v.PARTOS + ' partos)' : '—'],
+    ['Servicios', (v.SERVICIOS || '0') + (v['ULT SERVICIO'] ? ' · último ' + v['ULT SERVICIO'] + ' (hace ' + ds + ' d)' : '')],
+    ['Último chequeo', (v['ULT CHEQUEO'] || '—') + (v['COMENTARIO ULT CHEQUEO'] ? ': ' + v['COMENTARIO ULT CHEQUEO'] : '')],
+    ['Última leche', v['ULT LECHE'] || '—']
+  ];
+  if (v['FECHA PROX PARTO']) lin.splice(1, 0, ['Próximo parto', v['FECHA PROX PARTO']]);
+  lin.forEach(([k, val]) => { const d = document.createElement('div'); const s = document.createElement('span'); s.className = 'etq';
+    s.textContent = k + ': '; d.appendChild(s); d.appendChild(document.createTextNode(val)); fi.appendChild(d); });
+  // bandas de aviso
+  const ef = (v['EST FERT'] || '').toUpperCase(), tr = v['TRATAMIENTO POST CHEQUEO'] || '';
+  const bandas = [];
+  if (ef.startsWith('PREÑ') || ef === 'P-FC' || ef === 'SER') bandas.push(['b-rojo', ef.startsWith('PREÑ') ? 'PREÑADA: NO SERVIR' : 'YA SERVIDA (' + v['ULT SERVICIO'] + ')']);
+  if (ef.startsWith('DESC') || tr.includes('6.')) bandas.push(['b-rojo', 'DESCARTE: NO SERVIR']);
+  const com = (v['COMENTARIO ULT CHEQUEO'] || '').toUpperCase();
+  if (!ef.startsWith('DESC') && !tr.includes('6.') && /DESC/.test(com)) bandas.push(['b-rojo', 'COMENTARIO DE DESCARTE: CONSULTAR ANTES DE SERVIR']);
+  if (tr.includes('1.')) bandas.push(['b-amar', 'EN TRATAMIENTO (' + (v['COMENTARIO ULT CHEQUEO'] || '') + ')']);
+  if (tr.includes('3.') || tr.includes('4.')) bandas.push(['b-verde', tr.includes('4.') ? 'OV: SERVIR SEGÚN PROTOCOLO' : 'PARA SERVIR: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
+  if (!bandas.length && dpp != null && dpp < 36 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', 'MENOS DE 36 DÍAS POSPARTO']);
+  if (ds != null && ds < 18 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', 'SERVIDA HACE ' + ds + ' DÍAS']);
+  bandas.forEach(([c, txt]) => { const d = document.createElement('div'); d.className = 'banda ' + c; d.textContent = txt; fi.appendChild(d); });
+  if (bandas.some(b => b[0] === 'b-rojo')) fi.className = 'alerta';
+  const pie = document.createElement('div'); pie.style.cssText = 'font-size:12px;color:#777;margin-top:6px';
+  pie.textContent = 'Datos del listado post chequeo del ' + (v['LISTADO DEL'] || '—'); fi.appendChild(pie);
+  fi.classList.remove('oculto');
+}
+$('numero').addEventListener('input', buscar);
+
+// ---------- formulario ----------
+$('toro').addEventListener('change', () => mostrarOtro('toro','toroOtro'));
+
+$('tipo').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  tipo = b.dataset.v;
+  [...$('tipo').children].forEach(x => x.classList.toggle('sel', x === b));
+});
+
+let borrador = null;
+$('revisar').addEventListener('click', () => {
+  const s = {
+    finca: yo.finca, operario: $('insem').value, fecha: $('fecha').value,
+    numero: $('numero').value.trim().toUpperCase().replace(/\s+/g,' '),
+    toro: valorDe('toro','toroOtro'), tipo, obs: $('obs').value.trim().toUpperCase()
+  };
+  const falta = [];
+  if (!s.fecha) falta.push('fecha');
+  if (!s.numero) falta.push('número');
+  if (!s.operario) falta.push('inseminador');
+  if (!s.toro) falta.push('toro');
+  if (falta.length) return aviso('Falta: ' + falta.join(', '));
+  borrador = s;
+  $('resumen').innerHTML = '';
+  [['Fecha',fmt(s.fecha)],['Vaca',s.numero],['Toro',s.toro],['Inseminador',s.operario],['Tipo',s.tipo],['Obs.',s.obs || '—']]
+    .forEach(([k,v]) => { const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = k; d.appendChild(b); d.appendChild(document.createTextNode(' ' + v)); $('resumen').appendChild(d); });
+  // avisos: fecha futura o muy vieja; vaca ya registrada hace pocos días
+  const avisos = [];
+  const dias = Math.round((new Date(hoyISO()) - new Date(s.fecha)) / 86400000);
+  if (dias < 0) avisos.push('La fecha es FUTURA.');
+  if (dias > 7) avisos.push('La fecha es de hace ' + dias + ' días.');
+  const rep = LS.get('hist', []).find(h => h.finca === s.finca && h.numero === s.numero &&
+              Math.abs((new Date(h.fecha) - new Date(s.fecha)) / 86400000) < 18);
+  if (rep) avisos.push('Esta vaca ya se registró el ' + fmt(rep.fecha) + ' con ' + rep.toro + '.');
+  const vs = vacasFinca();
+  const vv = vs.find(x => norm(x.NUMERO) === norm(s.numero));
+  if (vs.length && !vv) avisos.push('La vaca NO está en el listado de la finca.');
+  if (vv && String(vv['EST FERT']).toUpperCase().startsWith('PREÑ')) avisos.push('Según el último chequeo está PREÑADA.');
+  if (vv && String(vv['EST FERT']).toUpperCase().startsWith('DESC')) avisos.push('Está en DESCARTE.');
+  $('avisoFecha').textContent = avisos.join(' ');
+  $('avisoFecha').classList.toggle('oculto', !avisos.length);
+  $('formulario').classList.add('oculto'); $('confirmar').classList.remove('oculto');
+});
+$('corregir').addEventListener('click', () => { $('confirmar').classList.add('oculto'); $('formulario').classList.remove('oculto'); });
+
+$('guardar').addEventListener('click', () => {
+  if (!borrador) return;
+  const s = Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,7) }, borrador);
+  borrador = null;
+  const hist = LS.get('hist', []); hist.unshift(Object.assign({ enviado:false }, s)); LS.set('hist', hist.slice(0,200));
+  LS.set('ultimoToro', s.toro); LS.set('ultimoInsem', s.operario);
+  LS.set('torosRecientes', [s.toro, ...LS.get('torosRecientes', []).filter(t => t !== s.toro)].slice(0, 6));
+  $('numero').value = ''; $('obs').value = ''; buscar();
+  tipo = 'IA'; [...$('tipo').children].forEach(x => x.classList.toggle('sel', x.dataset.v === 'IA'));
+  $('confirmar').classList.add('oculto'); $('formulario').classList.remove('oculto');
+  pintar(); enviar();
+  $('numero').focus();
+});
+
+// ---------- envío (con cola si no hay señal) ----------
+async function enviar() {
+  if (enviando) return;
+  const pend = LS.get('hist', []).filter(h => !h.enviado);
+  if (!pend.length || !yo) return estadoRed();
+  enviando = true;
+  try {
+    const ok = await llamar('guardarServicios', yo.codigo, pend.map(({enviado, ...r}) => r));
+    const hist = LS.get('hist', []); hist.forEach(h => { if (ok.includes(h.id)) h.enviado = true; }); LS.set('hist', hist);
+    aviso('Guardado ✔'); verFinca();
+  } catch (e) {
+    if (String(e && e.message || e).includes('CODIGO')) { aviso('Su código ya no está activo. Avise al coordinador.'); }
+    else aviso('Sin señal: quedó guardado en el celular y se enviará solo.');
+  } finally { enviando = false; pintar(); estadoRed(); }
+}
+
+function pintar() {
+  const hist = LS.get('hist', []);
+  const tb = $('hist'); tb.innerHTML = '';
+  hist.slice(0,30).forEach(h => {
+    const tr = document.createElement('tr');
+    [fmt(h.fecha), h.numero, h.toro].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+    const td = document.createElement('td'); td.textContent = h.enviado ? '✔' : 'pendiente'; td.className = h.enviado ? 'ok' : 'pend'; tr.appendChild(td);
+    tb.appendChild(tr);
+  });
+  const n = hist.filter(h => !h.enviado).length;
+  $('pendTxt').textContent = n ? '(' + n + ' sin enviar)' : '';
+}
+// ---------- servicios de la finca ----------
+function verFinca() {
+  if (!yo) return;
+  const f = yo.finca;
+  llamar('serviciosFinca', yo.codigo, f).then(l => { LS.set('sf_' + f, { hora: new Date().toLocaleString('es-CO'), lista: l || [] }); pintarFinca(); }).catch(() => {});
+}
+function pintarFinca() {
+  if (!yo) return;
+  const d = LS.get('sf_' + yo.finca, null);
+  $('sfFinca').textContent = yo.finca;
+  $('sfHora').textContent = d ? 'actualizado ' + d.hora : 'sin datos (necesita señal)';
+  const tb = $('sfTabla'); tb.innerHTML = '';
+  ((d && d.lista) || []).forEach(s => {
+    const tr = document.createElement('tr');
+    const est = s.estado === 'CARGADO' ? '✔' : (s.estado === 'DUDA' ? 'DUDA' : 'pendiente');
+    [s.fecha, s.numero, s.toro, s.operario + (s.por && s.por !== s.operario ? ' (anotó ' + s.por + ')' : ''), est].forEach((v, i) => {
+      const td = document.createElement('td'); td.textContent = v;
+      if (i === 4) { td.className = est === '✔' ? 'ok' : 'pend'; if (s.nota) td.title = s.nota; }
+      tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+  if (!d || !(d.lista || []).length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 5; td.textContent = d ? 'Sin servicios registrados.' : ''; tr.appendChild(td); tb.appendChild(tr); }
+}
+$('sfAct').addEventListener('click', verFinca);
+
+function estadoRed() {
+  const n = LS.get('hist', []).filter(h => !h.enviado).length;
+  $('red').textContent = navigator.onLine ? (n ? 'Enviando…' : 'En línea') : 'Sin señal';
+}
+window.addEventListener('online', () => { estadoRed(); enviar(); });
+window.addEventListener('offline', estadoRed);
+setInterval(enviar, 60000);
+
+// ---------- inicio ----------
+$('fecha').value = hoyISO();
+mostrarSesion(); pintar(); estadoRed();
+// Enlace personal: ...?k=CODIGO
+function codigoDelEnlace(cb) { cb(new URLSearchParams(location.search).get('k')); }
+codigoDelEnlace(k => {
+  if (k) { history.replaceState(null, '', location.pathname); entrar(k); }
+  else if (yo) entrar(yo.codigo);
+});
+// funciona sin señal: guarda la app en el celular
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
