@@ -200,7 +200,7 @@ async function entrar(codigo) {
   if (!codigo) return;
   try {
     const r = await llamar('entrar', codigo);
-    if (yo && yo.codigo !== codigo) { localStorage.removeItem('vacas'); }
+    if (yo && yo.codigo !== codigo) { localStorage.removeItem('vacas'); _vacasMem = null; }
     const antes = yo && yo.finca;
     yo = Object.assign({ codigo, finca: antes }, r); LS.set('yo', yo);
     mostrarSesion(); bajarVacas(); enviar(); verFinca();
@@ -214,7 +214,7 @@ $('fincaSel').addEventListener('change', () => { yo.finca = $('fincaSel').value;
 $('btnEntrar').addEventListener('click', () => entrar($('codigo').value));
 $('salir').addEventListener('click', () => {
   if (LS.get('hist', []).some(h => !h.enviado)) return aviso('Hay servicios sin enviar. Espere señal antes de salir.');
-  yo = null; ['yo','vacas','hist'].forEach(k => localStorage.removeItem(k)); Object.keys(localStorage).filter(k => k.startsWith('sf_')).forEach(k => localStorage.removeItem(k)); mostrarSesion();
+  yo = null; _vacasMem = null; ['yo','vacas','hist'].forEach(k => localStorage.removeItem(k)); Object.keys(localStorage).filter(k => k.startsWith('sf_')).forEach(k => localStorage.removeItem(k)); mostrarSesion();
 });
 
 function hoyISO() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
@@ -223,10 +223,21 @@ function aviso(t) { const m = $('msg'); m.textContent = t; m.style.display = 'bl
 
 // ---------- consulta de vacas (Listado post chequeo) ----------
 const norm = t => String(t || '').toUpperCase().replace(/[\s.\-]/g, '');
-function vacasFinca() { return LS.get('vacas', []).filter(v => v.FINCA === (yo && yo.finca)); }
+let _vacasMem = null;
+function vacasFinca() {
+  if (!_vacasMem) _vacasMem = LS.get('vacas', []);
+  const d = _vacasMem, f = yo && yo.finca;
+  if (Array.isArray(d)) return d.filter(v => v.FINCA === f);
+  const c = d.c || [], iF = c.indexOf('FINCA');
+  return (d.r || []).filter(r => r[iF] === f).map(r => { const o = {}; c.forEach((k, i) => { if (r[i] !== '' && r[i] != null) o[k] = r[i]; }); return o; });
+}
 function bajarVacas() {
   if (!yo) return;
-  llamar('obtenerVacas', yo.codigo).then(v => { LS.set('vacas', v || []); buscar(); }).catch(() => {});
+  llamar('obtenerVacas', yo.codigo).then(v => {
+    _vacasMem = v || [];
+    try { localStorage.removeItem('vacas'); LS.set('vacas', _vacasMem); } catch (e) { aviso('Memoria del celular llena: la consulta solo sirve con señal.'); }
+    buscar();
+  }).catch(() => {});
 }
 function diasDesde(ddmmaa) {
   const p = String(ddmmaa).split('/'); if (p.length !== 3) return null;
@@ -252,18 +263,52 @@ function buscar() {
 }
 function ficha(v) {
   const fi = $('ficha'); fi.innerHTML = ''; fi.className = '';
-  const t = document.createElement('div'); t.className = 'titulo'; t.textContent = v.NUMERO + '  ·  ' + (v.GRUPO || ''); fi.appendChild(t);
+  const cat = (v.CATEGORIA || (Number(v.PARTOS) > 0 ? 'VACA' : '')).toUpperCase();
+  const t = document.createElement('div'); t.className = 'titulo';
+  t.textContent = v.NUMERO + '  ·  ' + (v.GRUPO || '') + (cat ? '  ·  ' + cat : ''); fi.appendChild(t);
   const dpp = v['FECHA ULT PARTO'] ? diasDesde(v['FECHA ULT PARTO']) : null;
   const ds = v['ULT SERVICIO'] ? diasDesde(v['ULT SERVICIO']) : null;
-  const lin = [
-    ['Estado', (v['EST FERT'] || '—') + (v['EST LAC'] ? ' · ' + v['EST LAC'] : '')],
-    ['Días posparto hoy', dpp != null ? dpp + ' (parto ' + v['FECHA ULT PARTO'] + ', ' + v.PARTOS + ' partos)' : '—'],
-    ['Servicios', (v.SERVICIOS || '0') + (v['ULT SERVICIO'] ? ' · último ' + v['ULT SERVICIO'] + ' (hace ' + ds + ' d)' : '')],
-    ['Último chequeo', (v['ULT CHEQUEO'] || '—') + (v['COMENTARIO ULT CHEQUEO'] ? ': ' + v['COMENTARIO ULT CHEQUEO'] : '')],
-    ['Última leche', v['ULT LECHE'] || '—']
-  ];
-  if (v['FECHA PROX PARTO']) lin.splice(1, 0, ['Próximo parto', v['FECHA PROX PARTO']]);
-  lin.forEach(([k, val]) => { const d = document.createElement('div'); const s = document.createElement('span'); s.className = 'etq';
+  const lin = [];
+  const L = (k, val) => { if (val) lin.push([k, val]); };
+  const sec = txt => lin.push(['#', txt]);
+  const ident = [v.RAZA, v.EDAD ? v.EDAD + (v['FECHA NAC'] ? ' (nació ' + v['FECHA NAC'] + ')' : '') : ''].filter(Boolean).join(' · ');
+  const padres = [v.PADRE ? 'padre ' + v.PADRE : '', v.MADRE ? 'madre ' + v.MADRE : ''].filter(Boolean).join(' · ');
+  const repro = () => {
+    L('Estado', (v['EST FERT'] || '—') + (v['EST LAC'] ? ' · ' + v['EST LAC'] : ''));
+    if (v['FECHA PROX PARTO']) L('Próximo parto', v['FECHA PROX PARTO'] + (v['DIAS PREÑEZ'] ? ' (' + v['DIAS PREÑEZ'] + ' días de preñez)' : ''));
+    if (cat === 'VACA') L('Días posparto hoy', dpp != null ? dpp + ' (parto ' + v['FECHA ULT PARTO'] + ', ' + (v.PARTOS || '?') + ' partos)' : '—');
+    L('Servicios', (v.SERVICIOS || '0') + (v['ULT SERVICIO'] ? ' · último ' + v['ULT SERVICIO'] + ' (hace ' + ds + ' d)' + (v['TORO ULT SERVICIO'] ? ' con ' + v['TORO ULT SERVICIO'] : '') : ''));
+    const ev = [v['EVENTO ULT CHEQUEO'], v['RESULTADO ULT CHEQUEO']].filter(Boolean).join(' ');
+    L('Último chequeo', (v['ULT CHEQUEO'] || '—') + (ev ? ' · ' + ev : '') + (v['COMENTARIO ULT CHEQUEO'] ? ': ' + v['COMENTARIO ULT CHEQUEO'] : ''));
+    const ab = Number(v['ABORTOS VIDA'] || 0);
+    if (ab > 0) L('Abortos', (v['ABORTOS LACT'] || '0') + ' en esta lactancia · ' + ab + ' en la vida' + (v['FECHA ULT ABORTO'] ? ' (último ' + v['FECHA ULT ABORTO'] + ')' : ''));
+  };
+  if (cat === 'VACA') {
+    repro();
+    sec('LECHE');
+    L('Último control', v['ULT LECHE'] ? v['ULT LECHE'] + ' kg' + (v['FECHA ULT LECHE'] ? ' el ' + v['FECHA ULT LECHE'] : '') : '—');
+    if (v['LECHE ESPERADA']) L('Debería dar', v['LECHE ESPERADA'] + ' kg' + (v['LECHE VS ESPERADA %'] ? ' (está en ' + v['LECHE VS ESPERADA %'] + '%)' : ''));
+    L('Lactancia', [v.PICO ? 'pico ' + v.PICO + ' kg' : '', v['LECHE 305'] ? '305 d: ' + v['LECHE 305'] + ' kg' : '', Number(v['LECHE ACUM'] || 0) > 0 ? 'acumulada ' + v['LECHE ACUM'] + ' kg' : ''].filter(Boolean).join(' · '));
+    L('Secado', v['FECHA SECADO'] ? 'secada el ' + v['FECHA SECADO'] : (v['FECHA PROX SECADO'] ? 'secar el ' + v['FECHA PROX SECADO'] : ''));
+    if (Number(v['MASTITIS LACT'] || 0) > 0) L('Mastitis en la lactancia', v['MASTITIS LACT']);
+    L('Condición corporal', v.CC);
+    sec('ANIMAL');
+    L('Raza y edad', ident); L('Padres', padres); L('Lote', v.LOTE && v.LOTE !== v.GRUPO ? v.LOTE : '');
+  } else {
+    if (cat === 'NOVILLA' || Number(v.SERVICIOS || 0) > 0 || (v['EST FERT'] && !/^NC/i.test(v['EST FERT']))) repro();
+    sec('PESO Y CRECIMIENTO');
+    const dp = v['FECHA ULT PESO'] ? diasDesde(v['FECHA ULT PESO']) : null;
+    L('Último peso', v['ULT PESO'] ? v['ULT PESO'] + ' kg' + (v['FECHA ULT PESO'] ? ' el ' + v['FECHA ULT PESO'] + ' (hace ' + dp + ' d)' : '') : '—');
+    L('Ganancia diaria', [v['GDP ULT'] ? 'último pesaje ' + v['GDP ULT'] + ' kg/d' : '', v['GDP VIDA'] ? 'desde el nacimiento ' + v['GDP VIDA'] + ' kg/d' : ''].filter(Boolean).join(' · '));
+    L('Peso estimado hoy', v['PESO EST HOY'] ? v['PESO EST HOY'] + ' kg' : '');
+    L('Nacimiento y destete', [v['PESO NACER'] ? 'nació con ' + v['PESO NACER'] + ' kg' : '', v['FECHA DESTETE'] ? 'destete ' + v['FECHA DESTETE'] + (v['PESO DESTETE'] ? ' con ' + v['PESO DESTETE'] + ' kg' : '') : ''].filter(Boolean).join(' · '));
+    sec('ANIMAL');
+    L('Raza y edad', ident); L('Padres', padres); L('Lote', v.LOTE && v.LOTE !== v.GRUPO ? v.LOTE : '');
+  }
+  lin.forEach(([k, val]) => {
+    const d = document.createElement('div');
+    if (k === '#') { d.style.cssText = 'margin-top:6px;font-weight:bold;color:#2e6b34;font-size:13px'; d.textContent = val; fi.appendChild(d); return; }
+    const s = document.createElement('span'); s.className = 'etq';
     s.textContent = k + ': '; d.appendChild(s); d.appendChild(document.createTextNode(val)); fi.appendChild(d); });
   // bandas de aviso
   const ef = (v['EST FERT'] || '').toUpperCase(), tr = v['TRATAMIENTO POST CHEQUEO'] || '';
@@ -274,12 +319,13 @@ function ficha(v) {
   if (!ef.startsWith('DESC') && !tr.includes('6.') && /DESC/.test(com)) bandas.push(['b-rojo', 'COMENTARIO DE DESCARTE: CONSULTAR ANTES DE SERVIR']);
   if (tr.includes('1.')) bandas.push(['b-amar', 'EN TRATAMIENTO (' + (v['COMENTARIO ULT CHEQUEO'] || '') + ')']);
   if (tr.includes('3.') || tr.includes('4.')) bandas.push(['b-verde', tr.includes('4.') ? 'OV: SERVIR SEGÚN PROTOCOLO' : 'PARA SERVIR: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
-  if (!bandas.length && dpp != null && dpp < 36 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', 'MENOS DE 36 DÍAS POSPARTO']);
+  if (cat === 'VACA' && !bandas.length && dpp != null && dpp < 36 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', 'MENOS DE 36 DÍAS POSPARTO']);
   if (ds != null && ds < 18 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', 'SERVIDA HACE ' + ds + ' DÍAS']);
+  if (Number(v['ABORTOS VIDA'] || 0) >= 2 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', v['ABORTOS VIDA'] + ' ABORTOS EN LA VIDA']);
   bandas.forEach(([c, txt]) => { const d = document.createElement('div'); d.className = 'banda ' + c; d.textContent = txt; fi.appendChild(d); });
   if (bandas.some(b => b[0] === 'b-rojo')) fi.className = 'alerta';
   const pie = document.createElement('div'); pie.style.cssText = 'font-size:12px;color:#777;margin-top:6px';
-  pie.textContent = 'Datos del listado post chequeo del ' + (v['LISTADO DEL'] || '—'); fi.appendChild(pie);
+  pie.textContent = 'Datos de InterHerd del ' + (v['LISTADO DEL'] || '—'); fi.appendChild(pie);
   fi.classList.remove('oculto');
 }
 $('numero').addEventListener('input', buscar);

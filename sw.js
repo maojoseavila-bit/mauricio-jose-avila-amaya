@@ -1,6 +1,6 @@
 // APP INTERHERD: guarda la pantalla en el celular para que abra sin señal.
 // Los datos (vacas, servicios) van por la API y se guardan en el celular desde la app.
-const CACHE = 'interherd-v1';
+const CACHE = 'interherd-v2';
 const ARCHIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
