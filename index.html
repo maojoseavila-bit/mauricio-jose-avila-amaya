@@ -308,7 +308,12 @@ function ficha(v) {
   if (tr.includes('1.')) bandas.push(['b-amar', 'EN TRATAMIENTO: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
   if (tr.includes('4.')) bandas.push(['b-verde', 'OV: SERVIR SEGÚN PROTOCOLO']);
   else if (tr.includes('3.')) bandas.push(['b-verde', 'PARA SERVIR: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
-  if (cat === 'VACA' && dpp != null && dpp < 36 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', 'MENOS DE 36 DÍAS POSPARTO']);
+  const noServir = bandas.some(b => b[0] === 'b-rojo');
+  if (cat === 'VACA' && dpp != null && !noServir && !ef.startsWith('PREÑ')) {
+    if (dpp < 50) { const d = new Date(); d.setDate(d.getDate() + (50 - dpp));
+      bandas.push(['b-amar', 'EN IUN: ' + dpp + ' DÍAS POSPARTO. SE PUEDE SERVIR DESDE EL ' + String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + ' (50 DPP)']); }
+    else bandas.push(['b-verde', 'YA CUMPLE TIEMPO PARA SERVIR: ' + dpp + ' DÍAS POSPARTO']);
+  }
   if (ds != null && ds < 18 && !ef.startsWith('PREÑ') && ef !== 'SER') bandas.push(['b-amar', 'SERVIDA HACE ' + ds + ' DÍAS']);
   if (Number(v['ABORTOS VIDA'] || 0) >= 2 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', v['ABORTOS VIDA'] + ' ABORTOS EN LA VIDA']);
   if (bandas.some(b => b[0] === 'b-rojo')) fi.className = 'alerta';
