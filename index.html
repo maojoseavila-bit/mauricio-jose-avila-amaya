@@ -213,7 +213,7 @@ function mostrarSesion() {
   llenarInsem();
   // los toros usados últimamente en este celular salen primero
   const rec = LS.get('torosRecientes', []).filter(t => (yo.toros || []).includes(t));
-  llenar($('toro'), [...rec, ...(yo.toros || []).filter(t => !rec.includes(t))], LS.get('ultimoToro', ''));
+  llenar($('toro'), [...rec, ...(yo.toros || []).filter(t => !rec.includes(t))], '');
   mostrarOtro('toro','toroOtro');
   pintarFinca();
 }
@@ -458,7 +458,7 @@ $('guardar').addEventListener('click', () => {
     LS.set('ultimoToro', s.toro); LS.set('ultimoInsem', s.operario);
     LS.set('torosRecientes', [s.toro, ...LS.get('torosRecientes', []).filter(t => t !== s.toro)].slice(0, 6));
   }
-  $('numero').value = ''; $('obs').value = ''; buscar();
+  $('numero').value = ''; $('obs').value = ''; $('toro').value = ''; $('toroOtro').value = ''; mostrarOtro('toro','toroOtro'); buscar();
   tipo = 'IA'; [...$('tipo').children].forEach(x => x.classList.toggle('sel', x.dataset.v === 'IA'));
   $('confirmar').classList.add('oculto'); $('formulario').classList.remove('oculto');
   pintar(); enviar();
