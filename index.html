@@ -29,6 +29,7 @@
   .opciones button.sel { background:var(--verde); color:#fff; border-color:var(--verde); }
   button.grande { width:100%; padding:14px; font-size:19px; font-weight:bold; color:#fff; background:var(--verde); border:0; border-radius:10px; margin-top:14px; }
   button.sec { background:#666; }
+  button.celo { background:#e65100; }
   .resumen { font-size:20px; line-height:1.5; }
   .resumen b { display:inline-block; min-width:105px; font-size:15px; color:#555; }
   table { width:100%; border-collapse:collapse; font-size:14px; }
@@ -108,6 +109,8 @@
     <div style="font-size:14px;color:#333;margin-top:4px">Escriba solo los números: salen las vacas con letras (ej. 1206 S3) para tocar. ABC = teclado con letras.</div>
     <div id="sugerencias" class="opciones" style="margin-top:6px"></div>
     <div id="ficha" class="oculto"></div>
+    <button type="button" class="grande celo" id="celo">REPORTAR CELO</button>
+    <div style="font-size:14px;color:#333;margin-top:4px">Use este botón si la vaca está en celo y NO se va a servir (por ejemplo, preñada). Se avisa al coordinador para revisar.</div>
     <label>Inseminador</label>
     <select id="insem"></select>
     <label>Toro</label>
@@ -117,7 +120,6 @@
     <div class="opciones" id="tipo">
       <button type="button" data-v="IA" class="sel">IA</button>
       <button type="button" data-v="DOBLE SERVICIO">Doble servicio</button>
-      <button type="button" data-v="MONTA">Monta</button>
     </div>
     <label>Observaciones (opcional)</label>
     <textarea id="obs" rows="2"></textarea>
@@ -301,7 +303,7 @@ function ficha(v) {
   const com = (v['COMENTARIO ULT CHEQUEO'] || '').toUpperCase();
   // --- avisos (el más importante primero) ---
   const bandas = [];
-  if (ef.startsWith('PREÑ') || ef === 'P-FC') bandas.push(['b-rojo', 'PREÑADA: NO SERVIR']);
+  if (ef.startsWith('PREÑ') || ef === 'P-FC') bandas.push(['b-rojo', 'PREÑADA: NO SERVIR. SI ESTÁ EN CELO, TOQUE REPORTAR CELO']);
   else if (ef === 'SER') bandas.push(['b-rojo', 'YA SERVIDA EL ' + (v['ULT SERVICIO'] || '') ]);
   if (ef.startsWith('DESC') || tr.includes('6.')) bandas.push(['b-rojo', 'DESCARTE: NO SERVIR']);
   if (!ef.startsWith('DESC') && !tr.includes('6.') && /DESC/.test(com)) bandas.push(['b-rojo', 'COMENTARIO DE DESCARTE: CONSULTAR ANTES DE SERVIR']);
@@ -387,6 +389,31 @@ $('tipo').addEventListener('click', e => {
 });
 
 let borrador = null;
+$('celo').addEventListener('click', () => {
+  const s = {
+    finca: yo.finca, operario: $('insem').value, fecha: $('fecha').value,
+    numero: $('numero').value.trim().toUpperCase().replace(/\s+/g,' '),
+    toro: '', tipo: 'CELO', obs: $('obs').value.trim().toUpperCase()
+  };
+  const falta = [];
+  if (!s.fecha) falta.push('fecha');
+  if (!s.numero) falta.push('número');
+  if (falta.length) return aviso('Falta: ' + falta.join(', '));
+  borrador = s;
+  $('resumen').innerHTML = '';
+  [['REPORTE','CELO (no es servicio)'],['Fecha',fmt(s.fecha)],['Vaca',s.numero],['Reporta',s.operario || yo.operario],['Obs.',s.obs || '—']]
+    .forEach(([k,v]) => { const d = document.createElement('div'); const b = document.createElement('b'); b.textContent = k; d.appendChild(b); d.appendChild(document.createTextNode(' ' + v)); $('resumen').appendChild(d); });
+  const avisos = [];
+  const dias = Math.round((new Date(hoyISO()) - new Date(s.fecha)) / 86400000);
+  if (dias < 0) avisos.push('La fecha es FUTURA.');
+  const vs = vacasFinca();
+  const vv = vs.find(x => norm(x.NUMERO) === norm(s.numero));
+  if (vs.length && !vv) avisos.push('La vaca NO está en el listado de la finca.');
+  if (vv && String(vv['EST FERT']).toUpperCase().startsWith('PREÑ')) avisos.push('Está PREÑADA: NO se sirve. El celo queda reportado para que el coordinador lo revise.');
+  $('avisoFecha').textContent = avisos.join(' ');
+  $('avisoFecha').classList.toggle('oculto', !avisos.length);
+  $('formulario').classList.add('oculto'); $('confirmar').classList.remove('oculto');
+});
 $('revisar').addEventListener('click', () => {
   const s = {
     finca: yo.finca, operario: $('insem').value, fecha: $('fecha').value,
@@ -395,7 +422,7 @@ $('revisar').addEventListener('click', () => {
   };
   const falta = [];
   if (!s.fecha) falta.push('fecha');
-  if (!s.numero) falta.push('número');
+    if (!s.numero) falta.push('número');
   if (!s.operario) falta.push('inseminador');
   if (!s.toro) falta.push('toro');
   if (falta.length) return aviso('Falta: ' + falta.join(', '));
@@ -408,7 +435,7 @@ $('revisar').addEventListener('click', () => {
   const dias = Math.round((new Date(hoyISO()) - new Date(s.fecha)) / 86400000);
   if (dias < 0) avisos.push('La fecha es FUTURA.');
   if (dias > 7) avisos.push('La fecha es de hace ' + dias + ' días.');
-  const rep = LS.get('hist', []).find(h => h.finca === s.finca && h.numero === s.numero &&
+  const rep = LS.get('hist', []).find(h => h.tipo !== 'CELO' && h.finca === s.finca && h.numero === s.numero &&
               Math.abs((new Date(h.fecha) - new Date(s.fecha)) / 86400000) < 18);
   if (rep) avisos.push('Esta vaca ya se registró el ' + fmt(rep.fecha) + ' con ' + rep.toro + '.');
   const vs = vacasFinca();
@@ -427,8 +454,10 @@ $('guardar').addEventListener('click', () => {
   const s = Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,7) }, borrador);
   borrador = null;
   const hist = LS.get('hist', []); hist.unshift(Object.assign({ enviado:false }, s)); LS.set('hist', hist.slice(0,200));
-  LS.set('ultimoToro', s.toro); LS.set('ultimoInsem', s.operario);
-  LS.set('torosRecientes', [s.toro, ...LS.get('torosRecientes', []).filter(t => t !== s.toro)].slice(0, 6));
+  if (s.tipo !== 'CELO') {
+    LS.set('ultimoToro', s.toro); LS.set('ultimoInsem', s.operario);
+    LS.set('torosRecientes', [s.toro, ...LS.get('torosRecientes', []).filter(t => t !== s.toro)].slice(0, 6));
+  }
   $('numero').value = ''; $('obs').value = ''; buscar();
   tipo = 'IA'; [...$('tipo').children].forEach(x => x.classList.toggle('sel', x.dataset.v === 'IA'));
   $('confirmar').classList.add('oculto'); $('formulario').classList.remove('oculto');
@@ -457,7 +486,7 @@ function pintar() {
   const tb = $('hist'); tb.innerHTML = '';
   hist.slice(0,30).forEach(h => {
     const tr = document.createElement('tr');
-    [fmt(h.fecha), h.numero, h.toro].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+    [fmt(h.fecha), h.numero, h.tipo === 'CELO' ? 'CELO' : h.toro].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
     const td = document.createElement('td'); td.textContent = h.enviado ? '✔' : 'pendiente'; td.className = h.enviado ? 'ok' : 'pend'; tr.appendChild(td);
     tb.appendChild(tr);
   });
@@ -479,8 +508,9 @@ function pintarFinca() {
   ((d && d.lista) || []).forEach(s => {
     const tr = document.createElement('tr');
     const est = s.estado === 'CARGADO' ? '✔' : (s.estado === 'DUDA' ? 'DUDA' : 'pendiente');
-    [s.fecha, s.numero, s.toro, s.operario + (s.por && s.por !== s.operario ? ' (anotó ' + s.por + ')' : ''), est].forEach((v, i) => {
+    [s.fecha, s.numero, s.toro || 'CELO', s.operario + (s.por && s.por !== s.operario ? ' (anotó ' + s.por + ')' : ''), est].forEach((v, i) => {
       const td = document.createElement('td'); td.textContent = v;
+      if (!s.toro) td.style.cssText = 'color:#e65100;font-weight:bold';
       if (i === 4) { td.className = est === '✔' ? 'ok' : 'pend'; if (s.nota) td.title = s.nota; }
       tr.appendChild(td); });
     tb.appendChild(tr);
