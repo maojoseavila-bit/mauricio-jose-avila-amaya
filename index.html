@@ -103,7 +103,9 @@
       <div><label>Fecha del servicio</label><input type="date" id="fecha"></div>
     </div>
     <label>Número de la vaca (escriba para consultar)</label>
-    <input id="numero" autocomplete="off" placeholder="EJ. 1206 S3">
+    <div style="display:flex;gap:8px"><input id="numero" autocomplete="off" inputmode="numeric" placeholder="EJ. 1206" style="flex:1">
+      <button type="button" id="tecl" style="flex:0 0 auto;font-size:18px;font-weight:bold;padding:0 14px;border:2px solid #888;border-radius:8px;background:#fff">ABC</button></div>
+    <div style="font-size:14px;color:#333;margin-top:4px">Escriba solo los números: salen las vacas con letras (ej. 1206 S3) para tocar. ABC = teclado con letras.</div>
     <div id="sugerencias" class="opciones" style="margin-top:6px"></div>
     <div id="ficha" class="oculto"></div>
     <label>Inseminador</label>
@@ -368,6 +370,7 @@ function ficha(v) {
   fi.classList.remove('oculto');
 }
 $('numero').addEventListener('input', buscar);
+$('tecl').addEventListener('click', () => { const i = $('numero'), num = i.inputMode === 'numeric'; i.inputMode = num ? 'text' : 'numeric'; $('tecl').textContent = num ? '123' : 'ABC'; i.blur(); setTimeout(() => i.focus(), 50); });
 
 // ---------- formulario ----------
 $('toro').addEventListener('change', () => mostrarOtro('toro','toroOtro'));
