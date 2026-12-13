@@ -45,8 +45,36 @@
   .b-rojo { background:#fde2e0; color:var(--rojo); }
   .b-verde { background:#e3f1e4; color:var(--verde); }
   .b-amar { background:#fff3cd; color:#7a5b00; }
-  #sugerencias button { flex:0 0 auto; min-width:0; padding:6px 10px; }
+  #sugerencias button { flex:0 0 auto; min-width:0; padding:12px 16px; font-size:20px; font-weight:bold; }
   #msg { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#222; color:#fff; padding:12px 18px; border-radius:20px; font-size:16px; display:none; }
+  body { font-size:17px; color:#111; }
+  label { font-size:17px; color:#111; margin:14px 0 6px; }
+  input, select, textarea { font-size:22px; padding:12px; border:2px solid #888; color:#000; }
+  .opciones button { font-size:17px; padding:14px 4px; border:2px solid #888; }
+  button.grande { font-size:22px; padding:18px; }
+  table { font-size:16px; }
+  #ficha { margin-top:10px; border:3px solid var(--verde); border-radius:12px; padding:12px; font-size:17px; line-height:1.4; color:#000; background:#fff; }
+  #ficha.alerta { border-color:var(--rojo); }
+  #ficha .cab { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  #ficha .num { font-size:38px; font-weight:bold; letter-spacing:1px; }
+  #ficha .sub { font-size:20px; font-weight:bold; color:#333; }
+  #ficha .banda { margin-top:8px; padding:12px; border-radius:8px; font-weight:bold; font-size:21px; line-height:1.25; }
+  #ficha .b-rojo { background:var(--rojo); color:#fff; }
+  #ficha .b-verde { background:var(--verde); color:#fff; }
+  #ficha .b-amar { background:#ffd54f; color:#000; }
+  #ficha .cuadros { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+  #ficha .cuadro { border:2px solid #bbb; border-radius:10px; padding:8px 10px; background:#fafafa; }
+  #ficha .cuadro .t { font-size:14px; font-weight:bold; color:#333; }
+  #ficha .cuadro .v { font-size:30px; font-weight:bold; line-height:1.15; word-break:break-word; }
+  #ficha .cuadro .v .u { font-size:17px; }
+  #ficha .cuadro .s { font-size:15px; color:#222; }
+  #ficha .cuadro.malo { border-color:var(--rojo); background:#fdecea; }
+  #ficha .cuadro.malo .v { color:var(--rojo); }
+  #ficha .cuadro.bueno { border-color:var(--verde); background:#e8f3e9; }
+  #ficha .detalle { margin-top:10px; font-size:18px; }
+  #ficha .detalle > div { padding:5px 0; border-bottom:1px solid #ddd; }
+  #ficha .detalle b { color:#000; }
+  #ficha .pie { font-size:14px; color:#444; margin-top:8px; }
 </style>
 </head>
 <body>
@@ -263,69 +291,80 @@ function buscar() {
 }
 function ficha(v) {
   const fi = $('ficha'); fi.innerHTML = ''; fi.className = '';
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const cat = (v.CATEGORIA || (Number(v.PARTOS) > 0 ? 'VACA' : '')).toUpperCase();
-  const t = document.createElement('div'); t.className = 'titulo';
-  t.textContent = v.NUMERO + '  ·  ' + (v.GRUPO || '') + (cat ? '  ·  ' + cat : ''); fi.appendChild(t);
   const dpp = v['FECHA ULT PARTO'] ? diasDesde(v['FECHA ULT PARTO']) : null;
   const ds = v['ULT SERVICIO'] ? diasDesde(v['ULT SERVICIO']) : null;
+  const ef = (v['EST FERT'] || '').toUpperCase(), tr = v['TRATAMIENTO POST CHEQUEO'] || '';
+  const com = (v['COMENTARIO ULT CHEQUEO'] || '').toUpperCase();
+  // --- avisos (el más importante primero) ---
+  const bandas = [];
+  if (ef.startsWith('PREÑ') || ef === 'P-FC') bandas.push(['b-rojo', 'PREÑADA: NO SERVIR']);
+  else if (ef === 'SER') bandas.push(['b-rojo', 'YA SERVIDA EL ' + (v['ULT SERVICIO'] || '') ]);
+  if (ef.startsWith('DESC') || tr.includes('6.')) bandas.push(['b-rojo', 'DESCARTE: NO SERVIR']);
+  if (!ef.startsWith('DESC') && !tr.includes('6.') && /DESC/.test(com)) bandas.push(['b-rojo', 'COMENTARIO DE DESCARTE: CONSULTAR ANTES DE SERVIR']);
+  if (tr.includes('1.')) bandas.push(['b-amar', 'EN TRATAMIENTO: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
+  if (tr.includes('4.')) bandas.push(['b-verde', 'OV: SERVIR SEGÚN PROTOCOLO']);
+  else if (tr.includes('3.')) bandas.push(['b-verde', 'PARA SERVIR: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
+  if (cat === 'VACA' && dpp != null && dpp < 36 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', 'MENOS DE 36 DÍAS POSPARTO']);
+  if (ds != null && ds < 18 && !ef.startsWith('PREÑ') && ef !== 'SER') bandas.push(['b-amar', 'SERVIDA HACE ' + ds + ' DÍAS']);
+  if (Number(v['ABORTOS VIDA'] || 0) >= 2 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', v['ABORTOS VIDA'] + ' ABORTOS EN LA VIDA']);
+  if (bandas.some(b => b[0] === 'b-rojo')) fi.className = 'alerta';
+  // --- encabezado ---
+  const cab = el('div', 'cab');
+  cab.appendChild(el('div', 'num', v.NUMERO));
+  cab.appendChild(el('div', 'sub', [v.GRUPO, cat].filter(Boolean).join(' · ')));
+  fi.appendChild(cab);
+  bandas.forEach(([c, txt]) => fi.appendChild(el('div', 'banda ' + c, txt)));
+  // --- cuadros grandes ---
+  const cuadros = [];
+  const Q = (t, val, sub, cls) => { if (val) cuadros.push([t, val, sub, cls]); };
+  if (cat === 'VACA') {
+    Q('ESTADO', v['EST FERT'] || '—', v['FECHA PROX PARTO'] ? 'pare ' + v['FECHA PROX PARTO'] : (v['EST LAC'] || ''));
+    Q('DÍAS POSPARTO', dpp != null ? String(dpp) : '—', v['FECHA ULT PARTO'] ? 'parto ' + v['FECHA ULT PARTO'] + ' · ' + (v.PARTOS || '?') + ' partos' : '');
+    Q('SERVICIOS', v.SERVICIOS || '0', v['ULT SERVICIO'] ? 'último hace ' + ds + ' d' : 'sin servicios');
+    const pct = Number(v['LECHE VS ESPERADA %'] || 0);
+    Q('LECHE', v['ULT LECHE'] ? v['ULT LECHE'] + ' kg' : '—',
+      v['LECHE ESPERADA'] ? 'debe dar ' + v['LECHE ESPERADA'] + ' · ' + v['LECHE VS ESPERADA %'] + '%' : (v['FECHA ULT LECHE'] || ''),
+      pct ? (pct < 80 ? 'malo' : pct >= 100 ? 'bueno' : '') : '');
+  } else {
+    const dp = v['FECHA ULT PESO'] ? diasDesde(v['FECHA ULT PESO']) : null;
+    Q('ÚLTIMO PESO', v['ULT PESO'] ? v['ULT PESO'] + ' kg' : '—', v['FECHA ULT PESO'] ? v['FECHA ULT PESO'] + ' (hace ' + dp + ' d)' : '');
+    Q('GANANCIA', v['GDP ULT'] ? v['GDP ULT'] + ' kg/d' : '—', v['GDP VIDA'] ? 'de vida ' + v['GDP VIDA'] + ' kg/d' : '');
+    Q('PESO HOY', v['PESO EST HOY'] ? v['PESO EST HOY'] + ' kg' : '—', 'estimado');
+    Q('EDAD', v.EDAD || '—', v['FECHA NAC'] ? 'nació ' + v['FECHA NAC'] : '');
+    if (cat === 'NOVILLA' || Number(v.SERVICIOS || 0) > 0) {
+      Q('ESTADO', v['EST FERT'] || '—', v['FECHA PROX PARTO'] ? 'pare ' + v['FECHA PROX PARTO'] : '');
+      Q('SERVICIOS', v.SERVICIOS || '0', v['ULT SERVICIO'] ? 'último hace ' + ds + ' d' : 'sin servicios');
+    }
+  }
+  const grid = el('div', 'cuadros');
+  cuadros.forEach(([t, val, sub, cls]) => { const c = el('div', 'cuadro' + (cls ? ' ' + cls : ''));
+    c.appendChild(el('div', 't', t)); const vv = el('div', 'v'); const m = String(val).match(/^(.*?) (kg\/d|kg)$/); if (m) { vv.textContent = m[1] + ' '; vv.appendChild(el('span', 'u', m[2])); } else vv.textContent = val; c.appendChild(vv); if (sub) c.appendChild(el('div', 's', sub)); grid.appendChild(c); });
+  fi.appendChild(grid);
+  // --- detalle ---
   const lin = [];
   const L = (k, val) => { if (val) lin.push([k, val]); };
-  const sec = txt => lin.push(['#', txt]);
-  const ident = [v.RAZA, v.EDAD ? v.EDAD + (v['FECHA NAC'] ? ' (nació ' + v['FECHA NAC'] + ')' : '') : ''].filter(Boolean).join(' · ');
-  const padres = [v.PADRE ? 'padre ' + v.PADRE : '', v.MADRE ? 'madre ' + v.MADRE : ''].filter(Boolean).join(' · ');
-  const repro = () => {
-    L('Estado', (v['EST FERT'] || '—') + (v['EST LAC'] ? ' · ' + v['EST LAC'] : ''));
-    if (v['FECHA PROX PARTO']) L('Próximo parto', v['FECHA PROX PARTO'] + (v['DIAS PREÑEZ'] ? ' (' + v['DIAS PREÑEZ'] + ' días de preñez)' : ''));
-    if (cat === 'VACA') L('Días posparto hoy', dpp != null ? dpp + ' (parto ' + v['FECHA ULT PARTO'] + ', ' + (v.PARTOS || '?') + ' partos)' : '—');
-    L('Servicios', (v.SERVICIOS || '0') + (v['ULT SERVICIO'] ? ' · último ' + v['ULT SERVICIO'] + ' (hace ' + ds + ' d)' + (v['TORO ULT SERVICIO'] ? ' con ' + v['TORO ULT SERVICIO'] : '') : ''));
-    const ev = [v['EVENTO ULT CHEQUEO'], v['RESULTADO ULT CHEQUEO']].filter(Boolean).join(' ');
-    L('Último chequeo', (v['ULT CHEQUEO'] || '—') + (ev ? ' · ' + ev : '') + (v['COMENTARIO ULT CHEQUEO'] ? ': ' + v['COMENTARIO ULT CHEQUEO'] : ''));
-    const ab = Number(v['ABORTOS VIDA'] || 0);
-    if (ab > 0) L('Abortos', (v['ABORTOS LACT'] || '0') + ' en esta lactancia · ' + ab + ' en la vida' + (v['FECHA ULT ABORTO'] ? ' (último ' + v['FECHA ULT ABORTO'] + ')' : ''));
-  };
+  const ev = [v['EVENTO ULT CHEQUEO'], v['RESULTADO ULT CHEQUEO']].filter(Boolean).join(' ');
+  L('Último chequeo', v['ULT CHEQUEO'] ? v['ULT CHEQUEO'] + (ev ? ' · ' + ev : '') + (v['COMENTARIO ULT CHEQUEO'] ? ': ' + v['COMENTARIO ULT CHEQUEO'] : '') : '');
+  if (v['ULT SERVICIO']) L('Último servicio', v['ULT SERVICIO'] + (v['TORO ULT SERVICIO'] ? ' con ' + v['TORO ULT SERVICIO'] : ''));
+  if (v['DIAS PREÑEZ']) L('Días de preñez', v['DIAS PREÑEZ']);
+  if (Number(v['ABORTOS VIDA'] || 0) > 0) L('Abortos', (v['ABORTOS LACT'] || '0') + ' en esta lactancia · ' + v['ABORTOS VIDA'] + ' en la vida' + (v['FECHA ULT ABORTO'] ? ' (último ' + v['FECHA ULT ABORTO'] + ')' : ''));
   if (cat === 'VACA') {
-    repro();
-    sec('LECHE');
-    L('Último control', v['ULT LECHE'] ? v['ULT LECHE'] + ' kg' + (v['FECHA ULT LECHE'] ? ' el ' + v['FECHA ULT LECHE'] : '') : '—');
-    if (v['LECHE ESPERADA']) L('Debería dar', v['LECHE ESPERADA'] + ' kg' + (v['LECHE VS ESPERADA %'] ? ' (está en ' + v['LECHE VS ESPERADA %'] + '%)' : ''));
-    L('Lactancia', [v.PICO ? 'pico ' + v.PICO + ' kg' : '', v['LECHE 305'] ? '305 d: ' + v['LECHE 305'] + ' kg' : '', Number(v['LECHE ACUM'] || 0) > 0 ? 'acumulada ' + v['LECHE ACUM'] + ' kg' : ''].filter(Boolean).join(' · '));
+    L('Leche', [v['FECHA ULT LECHE'] ? 'control del ' + v['FECHA ULT LECHE'] : '', v.PICO ? 'pico ' + v.PICO + ' kg' : '', v['LECHE 305'] ? '305 d: ' + v['LECHE 305'] + ' kg' : ''].filter(Boolean).join(' · '));
     L('Secado', v['FECHA SECADO'] ? 'secada el ' + v['FECHA SECADO'] : (v['FECHA PROX SECADO'] ? 'secar el ' + v['FECHA PROX SECADO'] : ''));
-    if (Number(v['MASTITIS LACT'] || 0) > 0) L('Mastitis en la lactancia', v['MASTITIS LACT']);
+    if (Number(v['MASTITIS LACT'] || 0) > 0) L('Mastitis', v['MASTITIS LACT'] + ' en la lactancia');
     L('Condición corporal', v.CC);
-    sec('ANIMAL');
-    L('Raza y edad', ident); L('Padres', padres); L('Lote', v.LOTE && v.LOTE !== v.GRUPO ? v.LOTE : '');
+    L('Raza y edad', [v.RAZA, v.EDAD].filter(Boolean).join(' · '));
   } else {
-    if (cat === 'NOVILLA' || Number(v.SERVICIOS || 0) > 0 || (v['EST FERT'] && !/^NC/i.test(v['EST FERT']))) repro();
-    sec('PESO Y CRECIMIENTO');
-    const dp = v['FECHA ULT PESO'] ? diasDesde(v['FECHA ULT PESO']) : null;
-    L('Último peso', v['ULT PESO'] ? v['ULT PESO'] + ' kg' + (v['FECHA ULT PESO'] ? ' el ' + v['FECHA ULT PESO'] + ' (hace ' + dp + ' d)' : '') : '—');
-    L('Ganancia diaria', [v['GDP ULT'] ? 'último pesaje ' + v['GDP ULT'] + ' kg/d' : '', v['GDP VIDA'] ? 'desde el nacimiento ' + v['GDP VIDA'] + ' kg/d' : ''].filter(Boolean).join(' · '));
-    L('Peso estimado hoy', v['PESO EST HOY'] ? v['PESO EST HOY'] + ' kg' : '');
     L('Nacimiento y destete', [v['PESO NACER'] ? 'nació con ' + v['PESO NACER'] + ' kg' : '', v['FECHA DESTETE'] ? 'destete ' + v['FECHA DESTETE'] + (v['PESO DESTETE'] ? ' con ' + v['PESO DESTETE'] + ' kg' : '') : ''].filter(Boolean).join(' · '));
-    sec('ANIMAL');
-    L('Raza y edad', ident); L('Padres', padres); L('Lote', v.LOTE && v.LOTE !== v.GRUPO ? v.LOTE : '');
+    L('Raza', v.RAZA);
   }
-  lin.forEach(([k, val]) => {
-    const d = document.createElement('div');
-    if (k === '#') { d.style.cssText = 'margin-top:6px;font-weight:bold;color:#2e6b34;font-size:13px'; d.textContent = val; fi.appendChild(d); return; }
-    const s = document.createElement('span'); s.className = 'etq';
-    s.textContent = k + ': '; d.appendChild(s); d.appendChild(document.createTextNode(val)); fi.appendChild(d); });
-  // bandas de aviso
-  const ef = (v['EST FERT'] || '').toUpperCase(), tr = v['TRATAMIENTO POST CHEQUEO'] || '';
-  const bandas = [];
-  if (ef.startsWith('PREÑ') || ef === 'P-FC' || ef === 'SER') bandas.push(['b-rojo', ef.startsWith('PREÑ') ? 'PREÑADA: NO SERVIR' : 'YA SERVIDA (' + v['ULT SERVICIO'] + ')']);
-  if (ef.startsWith('DESC') || tr.includes('6.')) bandas.push(['b-rojo', 'DESCARTE: NO SERVIR']);
-  const com = (v['COMENTARIO ULT CHEQUEO'] || '').toUpperCase();
-  if (!ef.startsWith('DESC') && !tr.includes('6.') && /DESC/.test(com)) bandas.push(['b-rojo', 'COMENTARIO DE DESCARTE: CONSULTAR ANTES DE SERVIR']);
-  if (tr.includes('1.')) bandas.push(['b-amar', 'EN TRATAMIENTO (' + (v['COMENTARIO ULT CHEQUEO'] || '') + ')']);
-  if (tr.includes('3.') || tr.includes('4.')) bandas.push(['b-verde', tr.includes('4.') ? 'OV: SERVIR SEGÚN PROTOCOLO' : 'PARA SERVIR: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
-  if (cat === 'VACA' && !bandas.length && dpp != null && dpp < 36 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', 'MENOS DE 36 DÍAS POSPARTO']);
-  if (ds != null && ds < 18 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', 'SERVIDA HACE ' + ds + ' DÍAS']);
-  if (Number(v['ABORTOS VIDA'] || 0) >= 2 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', v['ABORTOS VIDA'] + ' ABORTOS EN LA VIDA']);
-  bandas.forEach(([c, txt]) => { const d = document.createElement('div'); d.className = 'banda ' + c; d.textContent = txt; fi.appendChild(d); });
-  if (bandas.some(b => b[0] === 'b-rojo')) fi.className = 'alerta';
-  const pie = document.createElement('div'); pie.style.cssText = 'font-size:12px;color:#777;margin-top:6px';
-  pie.textContent = 'Datos de InterHerd del ' + (v['LISTADO DEL'] || '—'); fi.appendChild(pie);
+  L('Padres', [v.PADRE ? 'padre ' + v.PADRE : '', v.MADRE ? 'madre ' + v.MADRE : ''].filter(Boolean).join(' · '));
+  const det = el('div', 'detalle');
+  lin.forEach(([k, val]) => { const d = el('div'); d.appendChild(el('b', null, k + ': ')); d.appendChild(document.createTextNode(val)); det.appendChild(d); });
+  fi.appendChild(det);
+  fi.appendChild(el('div', 'pie', 'Datos de InterHerd del ' + (v['LISTADO DEL'] || '—')));
   fi.classList.remove('oculto');
 }
 $('numero').addEventListener('input', buscar);
