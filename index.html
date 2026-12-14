@@ -255,6 +255,16 @@ function aviso(t) { const m = $('msg'); m.textContent = t; m.style.display = 'bl
 
 // ---------- consulta de vacas (Listado post chequeo) ----------
 const norm = t => String(t || '').toUpperCase().replace(/[\s.\-]/g, '');
+// número base: los dígitos del comienzo sin ceros a la izquierda (0783-6-18136 → 783, 1085 S3 → 1085, 2122LE → 2122)
+const base = t => { const m = String(t || '').toUpperCase().trim().match(/^0*(\d+)/); return m ? m[1] : norm(t); };
+// busca la vaca por número completo o, si no, por número base cuando hay una sola
+function hallarVaca(vacas, t) {
+  const q = norm(t); if (!q) return null;
+  const ex = vacas.find(v => norm(v.NUMERO) === q); if (ex) return ex;
+  if (!/^\d+$/.test(q)) return null;
+  const qb = q.replace(/^0+/, ''), mismas = vacas.filter(v => base(v.NUMERO) === qb);
+  return mismas.length === 1 ? mismas[0] : null;
+}
 let _vacasMem = null;
 function vacasFinca() {
   if (!_vacasMem) _vacasMem = LS.get('vacas', []);
@@ -284,7 +294,14 @@ function buscar() {
   if (!vacas.length) return;
   const exacta = vacas.find(v => norm(v.NUMERO) === q);
   if (exacta) return ficha(exacta);
-  const parecidas = vacas.filter(v => norm(v.NUMERO).startsWith(q)).slice(0, 8);
+  // por número base: 783 encuentra 0783-6-18136; 1085 encuentra 1085 S3
+  const qb = /^\d+$/.test(q) ? q.replace(/^0+/, '') : null;
+  const igual = qb ? vacas.filter(v => base(v.NUMERO) === qb) : [];
+  const empieza = qb ? vacas.filter(v => base(v.NUMERO) !== qb && base(v.NUMERO).startsWith(qb)) : [];
+  if (igual.length === 1 && !empieza.length) return ficha(igual[0]);
+  const vistos = new Set(), parecidas = [];
+  [igual, empieza, vacas.filter(v => norm(v.NUMERO).startsWith(q)), vacas.filter(v => norm(v.NUMERO).includes(q))]
+    .forEach(g => g.forEach(v => { if (!vistos.has(v.NUMERO) && parecidas.length < 10) { vistos.add(v.NUMERO); parecidas.push(v); } }));
   parecidas.forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.textContent = v.NUMERO;
     b.onclick = () => { $('numero').value = v.NUMERO; buscar(); }; sug.appendChild(b); });
   if (!parecidas.length && q.length >= 3) {
@@ -402,7 +419,7 @@ $('celo').addEventListener('click', () => {
   if (falta.length) return aviso('Falta: ' + falta.join(', '));
   { const vs0 = vacasFinca();
     if (!vs0.length) return aviso('No hay listado de vacas en el celular. Abra la app con señal.');
-    const v0 = vs0.find(x => norm(x.NUMERO) === norm(s.numero));
+    const v0 = hallarVaca(vs0, s.numero);
     if (!v0) { aviso('La ' + s.numero + ' NO está en ' + yo.finca + '. Toque la vaca correcta de la lista.'); $('numero').focus(); return; }
     s.numero = v0.NUMERO; }
   borrador = s;
@@ -433,7 +450,7 @@ $('revisar').addEventListener('click', () => {
   if (falta.length) return aviso('Falta: ' + falta.join(', '));
   { const vs0 = vacasFinca();
     if (!vs0.length) return aviso('No hay listado de vacas en el celular. Abra la app con señal.');
-    const v0 = vs0.find(x => norm(x.NUMERO) === norm(s.numero));
+    const v0 = hallarVaca(vs0, s.numero);
     if (!v0) { aviso('La ' + s.numero + ' NO está en ' + yo.finca + '. Toque la vaca correcta de la lista.'); $('numero').focus(); return; }
     s.numero = v0.NUMERO; }
   borrador = s;
