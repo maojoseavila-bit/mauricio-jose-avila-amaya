@@ -109,8 +109,8 @@
     <div style="font-size:14px;color:#333;margin-top:4px">Escriba solo los números: salen las vacas con letras (ej. 1206 S3) para tocar. ABC = teclado con letras.</div>
     <div id="sugerencias" class="opciones" style="margin-top:6px"></div>
     <div id="ficha" class="oculto"></div>
-    <button type="button" class="grande celo" id="celo">REPORTAR CELO</button>
-    <div style="font-size:14px;color:#333;margin-top:4px">Use este botón si la vaca está en celo y NO se va a servir (por ejemplo, preñada). Se avisa al coordinador para revisar.</div>
+    <div id="celoBox" class="oculto"><button type="button" class="grande celo" id="celo">VACA PREÑADA EN CELO: REPORTAR</button>
+    <div style="font-size:14px;color:#333;margin-top:4px">Solo para vacas preñadas que muestran celo. NO se sirven: se avisa al coordinador para revisar.</div></div>
     <label>Inseminador</label>
     <select id="insem"></select>
     <label>Toro</label>
@@ -278,7 +278,7 @@ function diasDesde(ddmmaa) {
 }
 function buscar() {
   const q = norm($('numero').value), sug = $('sugerencias'), fi = $('ficha');
-  sug.innerHTML = ''; fi.classList.add('oculto');
+  sug.innerHTML = ''; fi.classList.add('oculto'); $('celoBox').classList.add('oculto');
   if (!q) return;
   const vacas = vacasFinca();
   if (!vacas.length) return;
@@ -303,7 +303,8 @@ function ficha(v) {
   const com = (v['COMENTARIO ULT CHEQUEO'] || '').toUpperCase();
   // --- avisos (el más importante primero) ---
   const bandas = [];
-  if (ef.startsWith('PREÑ') || ef === 'P-FC') bandas.push(['b-rojo', 'PREÑADA: NO SERVIR. SI ESTÁ EN CELO, TOQUE REPORTAR CELO']);
+  $('celoBox').classList.toggle('oculto', !(ef.startsWith('PREÑ') || ef === 'P-FC'));
+  if (ef.startsWith('PREÑ') || ef === 'P-FC') bandas.push(['b-rojo', 'PREÑADA: NO SERVIR. SI MUESTRA CELO, REPÓRTELO CON EL BOTÓN NARANJA DE ABAJO']);
   else if (ef === 'SER') bandas.push(['b-rojo', 'YA SERVIDA EL ' + (v['ULT SERVICIO'] || '') ]);
   if (ef.startsWith('DESC') || tr.includes('6.')) bandas.push(['b-rojo', 'DESCARTE: NO SERVIR']);
   if (!ef.startsWith('DESC') && !tr.includes('6.') && /DESC/.test(com)) bandas.push(['b-rojo', 'COMENTARIO DE DESCARTE: CONSULTAR ANTES DE SERVIR']);
