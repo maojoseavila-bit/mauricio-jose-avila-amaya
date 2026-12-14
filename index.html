@@ -400,6 +400,11 @@ $('celo').addEventListener('click', () => {
   if (!s.fecha) falta.push('fecha');
   if (!s.numero) falta.push('número');
   if (falta.length) return aviso('Falta: ' + falta.join(', '));
+  { const vs0 = vacasFinca();
+    if (!vs0.length) return aviso('No hay listado de vacas en el celular. Abra la app con señal.');
+    const v0 = vs0.find(x => norm(x.NUMERO) === norm(s.numero));
+    if (!v0) { aviso('La ' + s.numero + ' NO está en ' + yo.finca + '. Toque la vaca correcta de la lista.'); $('numero').focus(); return; }
+    s.numero = v0.NUMERO; }
   borrador = s;
   $('resumen').innerHTML = '';
   [['REPORTE','CELO (no es servicio)'],['Fecha',fmt(s.fecha)],['Vaca',s.numero],['Reporta',s.operario || yo.operario],['Obs.',s.obs || '—']]
@@ -409,7 +414,6 @@ $('celo').addEventListener('click', () => {
   if (dias < 0) avisos.push('La fecha es FUTURA.');
   const vs = vacasFinca();
   const vv = vs.find(x => norm(x.NUMERO) === norm(s.numero));
-  if (vs.length && !vv) avisos.push('La vaca NO está en el listado de la finca.');
   if (vv && String(vv['EST FERT']).toUpperCase().startsWith('PREÑ')) avisos.push('Está PREÑADA: NO se sirve. El celo queda reportado para que el coordinador lo revise.');
   $('avisoFecha').textContent = avisos.join(' ');
   $('avisoFecha').classList.toggle('oculto', !avisos.length);
@@ -427,6 +431,11 @@ $('revisar').addEventListener('click', () => {
   if (!s.operario) falta.push('inseminador');
   if (!s.toro) falta.push('toro');
   if (falta.length) return aviso('Falta: ' + falta.join(', '));
+  { const vs0 = vacasFinca();
+    if (!vs0.length) return aviso('No hay listado de vacas en el celular. Abra la app con señal.');
+    const v0 = vs0.find(x => norm(x.NUMERO) === norm(s.numero));
+    if (!v0) { aviso('La ' + s.numero + ' NO está en ' + yo.finca + '. Toque la vaca correcta de la lista.'); $('numero').focus(); return; }
+    s.numero = v0.NUMERO; }
   borrador = s;
   $('resumen').innerHTML = '';
   [['Fecha',fmt(s.fecha)],['Vaca',s.numero],['Toro',s.toro],['Inseminador',s.operario],['Tipo',s.tipo],['Obs.',s.obs || '—']]
@@ -441,7 +450,6 @@ $('revisar').addEventListener('click', () => {
   if (rep) avisos.push('Esta vaca ya se registró el ' + fmt(rep.fecha) + ' con ' + rep.toro + '.');
   const vs = vacasFinca();
   const vv = vs.find(x => norm(x.NUMERO) === norm(s.numero));
-  if (vs.length && !vv) avisos.push('La vaca NO está en el listado de la finca.');
   if (vv && String(vv['EST FERT']).toUpperCase().startsWith('PREÑ')) avisos.push('Según el último chequeo está PREÑADA.');
   if (vv && String(vv['EST FERT']).toUpperCase().startsWith('DESC')) avisos.push('Está en DESCARTE.');
   $('avisoFecha').textContent = avisos.join(' ');
