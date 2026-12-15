@@ -533,11 +533,12 @@ function pintarFinca() {
   const tb = $('sfTabla'); tb.innerHTML = '';
   ((d && d.lista) || []).forEach(s => {
     const tr = document.createElement('tr');
-    const est = s.estado === 'CARGADO' ? '✔' : (s.estado === 'REVISADO' ? 'revisado' : (s.estado === 'DUDA' ? 'DUDA' : 'pendiente'));
+    const est = s.estado === 'CARGADO' ? '✔' : (s.estado === 'REVISADO' ? '✔ revisado' : (s.estado === 'DUDA' ? 'DUDA' : 'pendiente'));
     [s.fecha, s.numero, s.toro || 'CELO', s.operario, est].forEach((v, i) => {
       const td = document.createElement('td'); td.textContent = v;
-      if (!s.toro) td.style.cssText = 'color:#e65100;font-weight:bold';
-      if (i === 4) { td.className = (est === '✔' || est === 'revisado') ? 'ok' : 'pend'; if (s.nota) td.title = s.nota; }
+      if (!s.toro && est !== '✔ revisado') td.style.cssText = 'color:#e65100;font-weight:bold';
+      if (!s.toro && est === '✔ revisado' && i < 4) td.style.cssText = 'color:#777';
+      if (i === 4) { td.className = (est === '✔' || est === '✔ revisado') ? 'ok' : 'pend'; if (s.nota) td.title = s.nota; }
       tr.appendChild(td); });
     tb.appendChild(tr);
   });
