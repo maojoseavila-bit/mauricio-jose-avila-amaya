@@ -358,6 +358,14 @@ function ficha(v) {
     if (bRep) bRep[1] += ' · ÚLTIMO HACE ' + ds + ' DÍAS'; else bandas.push(['b-amar', 'SERVIDA HACE ' + ds + ' DÍAS']);
   }
   if (Number(v['ABORTOS VIDA'] || 0) >= 2 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', v['ABORTOS VIDA'] + ' ABORTOS EN LA VIDA']);
+  // repetición: todo en UN solo aviso azul/morado (se le suman los avisos amarillos y verdes)
+  if (repite) {
+    const bR = bandas.find(b => b[0] === 'b-morado' || b[0] === 'b-azul');
+    if (bR) for (let k = bandas.length - 1; k >= 0; k--) {
+      const b = bandas[k];
+      if (b !== bR && (b[0] === 'b-verde' || b[0] === 'b-amar')) { bR[1] += ' · ' + b[1].replace(/^YA CUMPLE TIEMPO PARA SERVIR: (\d+) DÍAS POSPARTO$/, 'LISTA PARA SERVIR ($1 DPP)'); bandas.splice(k, 1); }
+    }
+  }
   if (bandas.some(b => b[0] === 'b-rojo')) fi.className = 'alerta';
   else if (repite) fi.className = repite === 'repite' ? 'rep-morado' : 'rep-azul'; // marco del color de la repetición
   else if (bandas.some(b => b[1].startsWith('EN IUN') || b[1].startsWith('EN TRATAMIENTO'))) fi.className = 'est-amar'; // marco amarillo: en evolución
