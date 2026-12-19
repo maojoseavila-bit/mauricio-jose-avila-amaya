@@ -382,7 +382,14 @@ function ficha(v) {
   const ev = [v['EVENTO ULT CHEQUEO'], v['RESULTADO ULT CHEQUEO']].filter(Boolean).join(' ');
   L('Último chequeo', v['ULT CHEQUEO'] ? v['ULT CHEQUEO'] + (ev ? ' · ' + ev : '') + (v['COMENTARIO ULT CHEQUEO'] ? ': ' + v['COMENTARIO ULT CHEQUEO'] : '') : '');
   if (v['ULT SERVICIO']) L('Último servicio', v['ULT SERVICIO'] + (v['TORO ULT SERVICIO'] ? ' con ' + v['TORO ULT SERVICIO'] : ''));
-  if (v['DIAS PREÑEZ']) L('Días de preñez', v['DIAS PREÑEZ']);
+  // Días de preñez calculados hoy (el campo de InterHerd puede venir viejo): desde el servicio fértil
+  // (último servicio, si cuadra con la fecha de parto) o, si no, fecha de parto esperada menos 283 días.
+  if (ef.startsWith('PREÑ') || ef === 'P-FC') {
+    const dParto = v['FECHA PROX PARTO'] ? diasDesde(v['FECHA PROX PARTO']) : null; // negativo = faltan días
+    const gap = (dParto != null && ds != null) ? ds - dParto : null; // días del servicio al parto
+    if (gap != null && gap >= 260 && gap <= 300) L('Días de preñez', ds + ' (servicio del ' + v['ULT SERVICIO'] + ')');
+    else if (dParto != null && 283 + dParto > 0) L('Días de preñez', (283 + dParto) + ' (por la fecha de parto)');
+  }
   if (Number(v['ABORTOS VIDA'] || 0) > 0) L('Abortos', (v['ABORTOS LACT'] || '0') + ' en esta lactancia · ' + v['ABORTOS VIDA'] + ' en la vida' + (v['FECHA ULT ABORTO'] ? ' (último ' + v['FECHA ULT ABORTO'] + ')' : ''));
   if (cat === 'VACA') {
     L('Leche', [v['FECHA ULT LECHE'] ? 'control del ' + v['FECHA ULT LECHE'] : '', v.PICO ? 'pico ' + v.PICO + ' kg' : '', v['LECHE 305'] ? '305 d: ' + v['LECHE 305'] + ' kg' : ''].filter(Boolean).join(' · '));
