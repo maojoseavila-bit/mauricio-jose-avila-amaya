@@ -67,6 +67,8 @@
   #ficha .cuadro.repite { border-color:#6a1b9a; background:#f3e5f5; }
   #ficha .cuadro.repite .v { color:#6a1b9a; }
   #ficha .b-azul { background:#1565c0; color:#fff; }
+  #ficha.rep-morado { border-color:#6a1b9a; }
+  #ficha.rep-azul { border-color:#1565c0; }
   #ficha .cuadro.repitiendo { border-color:#1565c0; background:#e3f2fd; }
   #ficha .cuadro.repitiendo .v { color:#1565c0; }
   #ficha .cuadros { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
@@ -338,13 +340,13 @@ function ficha(v) {
   const repite = vaciaNoDesc && nServ >= 4 ? 'repite' : vaciaNoDesc && nServ >= 2 ? 'repitiendo' : '';
   // ya servida: un solo aviso (rojo) con la repetición; el cuadro SERVICIOS conserva el color azul/morado
   const bSer = bandas.find(b => b[1].startsWith('YA SERVIDA'));
-  if (repite && bSer) bSer[1] += ' · ' + (repite === 'repite' ? 'REPETIDORA' : 'REPITIENDO') + ' (' + nServ + ' SERVICIOS)';
+  if (repite && bSer) { bSer[1] += ' · ' + (repite === 'repite' ? 'REPETIDORA' : 'REPITIENDO') + ' (' + nServ + ' SERVICIOS)'; bSer[0] = repite === 'repite' ? 'b-morado' : 'b-azul'; }
   else if (repite === 'repite') bandas.push(['b-morado', 'REPETIDORA: ' + nServ + ' SERVICIOS SIN QUEDAR PREÑADA']);
   else if (repite === 'repitiendo') bandas.push(['b-azul', 'REPITIENDO: ' + nServ + ' SERVICIOS SIN QUEDAR PREÑADA']);
   if (tr.includes('1.')) bandas.push(['b-amar', 'EN TRATAMIENTO: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
   if (tr.includes('4.')) bandas.push(['b-verde', 'OV: SERVIR SEGÚN PROTOCOLO']);
   else if (tr.includes('3.')) bandas.push(['b-verde', 'PARA SERVIR: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
-  const noServir = bandas.some(b => b[0] === 'b-rojo');
+  const noServir = bandas.some(b => b[0] === 'b-rojo') || ef === 'SER';
   if (cat === 'VACA' && dpp != null && !noServir && !ef.startsWith('PREÑ')) {
     if (dpp < 50) { const d = new Date(); d.setDate(d.getDate() + (50 - dpp));
       bandas.push(['b-amar', 'EN IUN: ' + dpp + ' DÍAS POSPARTO. SE PUEDE SERVIR DESDE EL ' + String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + ' (50 DPP)']); }
@@ -356,6 +358,7 @@ function ficha(v) {
   }
   if (Number(v['ABORTOS VIDA'] || 0) >= 2 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', v['ABORTOS VIDA'] + ' ABORTOS EN LA VIDA']);
   if (bandas.some(b => b[0] === 'b-rojo')) fi.className = 'alerta';
+  else if (repite) fi.className = repite === 'repite' ? 'rep-morado' : 'rep-azul'; // marco del color de la repetición
   // --- encabezado ---
   const cab = el('div', 'cab');
   cab.appendChild(el('div', 'num', v.NUMERO));
