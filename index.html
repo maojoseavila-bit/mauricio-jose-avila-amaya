@@ -63,6 +63,9 @@
   #ficha .b-rojo { background:var(--rojo); color:#fff; }
   #ficha .b-verde { background:var(--verde); color:#fff; }
   #ficha .b-amar { background:#ffd54f; color:#000; }
+  #ficha .b-morado { background:#6a1b9a; color:#fff; }
+  #ficha .cuadro.repite { border-color:#6a1b9a; background:#f3e5f5; }
+  #ficha .cuadro.repite .v { color:#6a1b9a; }
   #ficha .cuadros { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
   #ficha .cuadro { border:2px solid #bbb; border-radius:10px; padding:8px 10px; background:#fafafa; }
   #ficha .cuadro .t { font-size:14px; font-weight:bold; color:#333; }
@@ -325,6 +328,10 @@ function ficha(v) {
   else if (ef === 'SER') bandas.push(['b-rojo', 'YA SERVIDA EL ' + (v['ULT SERVICIO'] || '') ]);
   if (ef.startsWith('DESC') || tr.includes('6.')) bandas.push(['b-rojo', 'DESCARTE: NO SERVIR']);
   if (!ef.startsWith('DESC') && !tr.includes('6.') && /DESC/.test(com)) bandas.push(['b-rojo', 'COMENTARIO DE DESCARTE: CONSULTAR ANTES DE SERVIR']);
+  // repetidora: 3 o más servicios en la lactancia sin quedar preñada (no aplica a preñadas ni descartes)
+  const nServ = Number(v.SERVICIOS || 0);
+  const repite = nServ >= 3 && !(ef.startsWith('PREÑ') || ef === 'P-FC') && !ef.startsWith('DESC') && !tr.includes('6.');
+  if (repite) bandas.push(['b-morado', 'REPETIDORA: ' + nServ + ' SERVICIOS SIN QUEDAR PREÑADA']);
   if (tr.includes('1.')) bandas.push(['b-amar', 'EN TRATAMIENTO: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
   if (tr.includes('4.')) bandas.push(['b-verde', 'OV: SERVIR SEGÚN PROTOCOLO']);
   else if (tr.includes('3.')) bandas.push(['b-verde', 'PARA SERVIR: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
@@ -349,7 +356,7 @@ function ficha(v) {
   if (cat === 'VACA') {
     Q('ESTADO', v['EST FERT'] || '—', v['FECHA PROX PARTO'] ? 'pare ' + v['FECHA PROX PARTO'] : (v['EST LAC'] || ''));
     Q('DÍAS POSPARTO', dpp != null ? String(dpp) : '—', v['FECHA ULT PARTO'] ? 'parto ' + v['FECHA ULT PARTO'] + ' · ' + (v.PARTOS || '?') + ' partos' : '');
-    Q('SERVICIOS', v.SERVICIOS || '0', v['ULT SERVICIO'] ? 'último hace ' + ds + ' d' : 'sin servicios');
+    Q('SERVICIOS', v.SERVICIOS || '0', v['ULT SERVICIO'] ? 'último hace ' + ds + ' d' : 'sin servicios', repite ? 'repite' : '');
     const pct = Number(v['LECHE VS ESPERADA %'] || 0);
     Q('LECHE', v['ULT LECHE'] ? v['ULT LECHE'] + ' kg' : '—',
       v['LECHE ESPERADA'] ? 'debe dar ' + v['LECHE ESPERADA'] + ' · ' + v['LECHE VS ESPERADA %'] + '%' : (v['FECHA ULT LECHE'] || ''),
@@ -362,7 +369,7 @@ function ficha(v) {
     Q('EDAD', v.EDAD || '—', v['FECHA NAC'] ? 'nació ' + v['FECHA NAC'] : '');
     if (cat === 'NOVILLA' || Number(v.SERVICIOS || 0) > 0) {
       Q('ESTADO', v['EST FERT'] || '—', v['FECHA PROX PARTO'] ? 'pare ' + v['FECHA PROX PARTO'] : '');
-      Q('SERVICIOS', v.SERVICIOS || '0', v['ULT SERVICIO'] ? 'último hace ' + ds + ' d' : 'sin servicios');
+      Q('SERVICIOS', v.SERVICIOS || '0', v['ULT SERVICIO'] ? 'último hace ' + ds + ' d' : 'sin servicios', repite ? 'repite' : '');
     }
   }
   const grid = el('div', 'cuadros');
