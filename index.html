@@ -336,7 +336,10 @@ function ficha(v) {
   const nServ = Number(v.SERVICIOS || 0);
   const vaciaNoDesc = !(ef.startsWith('PREÑ') || ef === 'P-FC') && !ef.startsWith('DESC') && !tr.includes('6.');
   const repite = vaciaNoDesc && nServ >= 4 ? 'repite' : vaciaNoDesc && nServ >= 2 ? 'repitiendo' : '';
-  if (repite === 'repite') bandas.push(['b-morado', 'REPETIDORA: ' + nServ + ' SERVICIOS SIN QUEDAR PREÑADA']);
+  // ya servida: un solo aviso (rojo) con la repetición; el cuadro SERVICIOS conserva el color azul/morado
+  const bSer = bandas.find(b => b[1].startsWith('YA SERVIDA'));
+  if (repite && bSer) bSer[1] += ' · ' + (repite === 'repite' ? 'REPETIDORA' : 'REPITIENDO') + ' (' + nServ + ' SERVICIOS)';
+  else if (repite === 'repite') bandas.push(['b-morado', 'REPETIDORA: ' + nServ + ' SERVICIOS SIN QUEDAR PREÑADA']);
   else if (repite === 'repitiendo') bandas.push(['b-azul', 'REPITIENDO: ' + nServ + ' SERVICIOS SIN QUEDAR PREÑADA']);
   if (tr.includes('1.')) bandas.push(['b-amar', 'EN TRATAMIENTO: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
   if (tr.includes('4.')) bandas.push(['b-verde', 'OV: SERVIR SEGÚN PROTOCOLO']);
@@ -347,7 +350,10 @@ function ficha(v) {
       bandas.push(['b-amar', 'EN IUN: ' + dpp + ' DÍAS POSPARTO. SE PUEDE SERVIR DESDE EL ' + String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + ' (50 DPP)']); }
     else bandas.push(['b-verde', 'YA CUMPLE TIEMPO PARA SERVIR: ' + dpp + ' DÍAS POSPARTO']);
   }
-  if (ds != null && ds < 18 && !ef.startsWith('PREÑ') && ef !== 'SER') bandas.push(['b-amar', 'SERVIDA HACE ' + ds + ' DÍAS']);
+  if (ds != null && ds < 18 && !ef.startsWith('PREÑ') && ef !== 'SER') {
+    const bRep = bandas.find(b => b[0] === 'b-morado' || b[0] === 'b-azul');
+    if (bRep) bRep[1] += ' · ÚLTIMO HACE ' + ds + ' DÍAS'; else bandas.push(['b-amar', 'SERVIDA HACE ' + ds + ' DÍAS']);
+  }
   if (Number(v['ABORTOS VIDA'] || 0) >= 2 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', v['ABORTOS VIDA'] + ' ABORTOS EN LA VIDA']);
   if (bandas.some(b => b[0] === 'b-rojo')) fi.className = 'alerta';
   // --- encabezado ---
