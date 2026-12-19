@@ -118,7 +118,7 @@
     <div style="font-size:14px;color:#333;margin-top:4px">Escriba solo los números: salen las vacas con letras (ej. 1206 S3) para tocar. ABC = teclado con letras.</div>
     <div id="sugerencias" class="opciones" style="margin-top:6px"></div>
     <div id="ficha" class="oculto"></div>
-    <div id="celoBox" class="oculto"><button type="button" class="grande celo" id="celo">VACA PREÑADA EN CELO: REPORTAR</button>
+    <div id="celoBox" class="oculto"><button type="button" class="grande celo" id="celo">REPORTAR CELO (VACA PREÑADA)</button>
     <div style="font-size:14px;color:#333;margin-top:4px">Solo para vacas preñadas que muestran celo. NO se sirven: se avisa al coordinador para revisar.</div></div>
     <label>Inseminador</label>
     <select id="insem"></select>
@@ -330,7 +330,7 @@ function ficha(v) {
   // --- avisos (el más importante primero) ---
   const bandas = [];
   $('celoBox').classList.toggle('oculto', !(ef.startsWith('PREÑ') || ef === 'P-FC'));
-  if (ef.startsWith('PREÑ') || ef === 'P-FC') bandas.push(['b-rojo', 'PREÑADA: NO SERVIR. SI MUESTRA CELO, REPÓRTELO CON EL BOTÓN NARANJA DE ABAJO']);
+  if (ef.startsWith('PREÑ') || ef === 'P-FC') bandas.push(['b-rojo', 'PREÑADA: NO SERVIR. SI MUESTRA CELO, REPÓRTELO CON EL BOTÓN NARANJA DE ABAJO (REPORTAR CELO)']);
   else if (ef === 'SER') bandas.push(['b-rojo', 'YA SERVIDA EL ' + (v['ULT SERVICIO'] || '') ]);
   if (ef.startsWith('DESC') || tr.includes('6.')) bandas.push(['b-rojo', 'DESCARTE: NO SERVIR']);
   if (!ef.startsWith('DESC') && !tr.includes('6.') && /DESC/.test(com)) bandas.push(['b-rojo', 'COMENTARIO DE DESCARTE: CONSULTAR ANTES DE SERVIR']);
