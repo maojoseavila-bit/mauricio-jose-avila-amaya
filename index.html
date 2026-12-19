@@ -69,6 +69,7 @@
   #ficha .b-azul { background:#1565c0; color:#fff; }
   #ficha.rep-morado { border-color:#6a1b9a; }
   #ficha.rep-azul { border-color:#1565c0; }
+  #ficha.est-amar { border-color:#f9a825; }
   #ficha .cuadro.repitiendo { border-color:#1565c0; background:#e3f2fd; }
   #ficha .cuadro.repitiendo .v { color:#1565c0; }
   #ficha .cuadros { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
@@ -359,6 +360,7 @@ function ficha(v) {
   if (Number(v['ABORTOS VIDA'] || 0) >= 2 && !ef.startsWith('PREÑ')) bandas.push(['b-amar', v['ABORTOS VIDA'] + ' ABORTOS EN LA VIDA']);
   if (bandas.some(b => b[0] === 'b-rojo')) fi.className = 'alerta';
   else if (repite) fi.className = repite === 'repite' ? 'rep-morado' : 'rep-azul'; // marco del color de la repetición
+  else if (bandas.some(b => b[1].startsWith('EN IUN') || b[1].startsWith('EN TRATAMIENTO'))) fi.className = 'est-amar'; // marco amarillo: en evolución
   // --- encabezado ---
   const cab = el('div', 'cab');
   cab.appendChild(el('div', 'num', v.NUMERO));
