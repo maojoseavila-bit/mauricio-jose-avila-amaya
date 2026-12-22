@@ -334,16 +334,16 @@ function ficha(v) {
   else if (ef === 'SER') bandas.push(['b-rojo', 'YA SERVIDA EL ' + (v['ULT SERVICIO'] || '') ]);
   if (ef.startsWith('DESC') || tr.includes('6.')) bandas.push(['b-rojo', 'DESCARTE: NO SERVIR']);
   if (!ef.startsWith('DESC') && !tr.includes('6.') && /DESC/.test(com)) bandas.push(['b-rojo', 'COMENTARIO DE DESCARTE: CONSULTAR ANTES DE SERVIR']);
-  // repitiendo (azul) = 2 o 3 servicios en la lactancia sin quedar preñada; repetidora (morado) = más de 3 (4 o más)
+  // repitiendo (azul claro) = 1 a 3 servicios (Mauricio 22/12/26) en la lactancia sin quedar preñada; repetidora (negro) = 4 o más
   // no aplica a preñadas ni descartes
   const nServ = Number(v.SERVICIOS || 0);
   const vaciaNoDesc = !(ef.startsWith('PREÑ') || ef === 'P-FC') && !ef.startsWith('DESC') && !tr.includes('6.');
-  const repite = vaciaNoDesc && nServ >= 4 ? 'repite' : vaciaNoDesc && nServ >= 2 ? 'repitiendo' : '';
+  const repite = vaciaNoDesc && nServ >= 4 ? 'repite' : vaciaNoDesc && nServ >= 1 ? 'repitiendo' : '';
   // ya servida: un solo aviso (rojo) con la repetición; el cuadro SERVICIOS conserva el color azul/morado
   const bSer = bandas.find(b => b[1].startsWith('YA SERVIDA'));
-  if (repite && bSer) { bSer[1] += ' · ' + (repite === 'repite' ? 'REPETIDORA' : 'REPITIENDO') + ' (' + nServ + ' SERVICIOS)'; bSer[0] = repite === 'repite' ? 'b-morado' : 'b-azul'; }
+  if (repite && bSer) { bSer[1] += ' · ' + (repite === 'repite' ? 'REPETIDORA' : 'REPITIENDO') + ' (' + nServ + (nServ === 1 ? ' SERVICIO)' : ' SERVICIOS)'); bSer[0] = repite === 'repite' ? 'b-morado' : 'b-azul'; }
   else if (repite === 'repite') bandas.push(['b-morado', 'REPETIDORA: ' + nServ + ' SERVICIOS SIN QUEDAR PREÑADA']);
-  else if (repite === 'repitiendo') bandas.push(['b-azul', 'REPITIENDO: ' + nServ + ' SERVICIOS SIN QUEDAR PREÑADA']);
+  else if (repite === 'repitiendo') bandas.push(['b-azul', 'REPITIENDO: ' + nServ + (nServ === 1 ? ' SERVICIO' : ' SERVICIOS') + ' SIN QUEDAR PREÑADA']);
   if (tr.includes('1.')) bandas.push(['b-amar', 'EN TRATAMIENTO: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
   if (tr.includes('4.')) bandas.push(['b-verde', 'OV: SERVIR SEGÚN PROTOCOLO']);
   else if (tr.includes('3.')) bandas.push(['b-verde', 'PARA SERVIR: ' + (v['COMENTARIO ULT CHEQUEO'] || '')]);
