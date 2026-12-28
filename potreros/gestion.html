@@ -76,7 +76,7 @@ const NOMBRE = { ENTRADA:'Entrada de ganado', SALIDA:'Salida de ganado', ABONO:'
 const VERBO = { FERTILIZACION:'Fertilizar o abonar', FUMIGACION:'Fumigar', SALIDA:'Sacar el lote (ocupación máxima)', ENTRADA:'Volver a pastorear (descanso máximo)', SIEMBRA:'Sembrar', OTRO:'Otro trabajo' };
 const DESDE = { SALIDA:'salida del ganado', ENTRADA:'entrada del ganado', FUMIGACION:'fumigación', FERTILIZACION:'fertilización', SIEMBRA:'siembra' };
 
-const LS = { get:(k,d)=>{ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } }, set:(k,v)=>{ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const LS = { get:(k,d)=>{ try{ const v=JSON.parse(localStorage.getItem('pot_' + k)); return v==null?d:v; }catch(e){ return d; } }, set:(k,v)=>{ try{ localStorage.setItem('pot_' + k, JSON.stringify(v)); }catch(e){} } };
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fstr = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');

@@ -141,8 +141,11 @@ const ESCALA_SAT = {
 const COLORES_LOTE = ['#e74c3c','#8e44ad','#2980b9','#e67e22','#d81b60','#00897b','#6d4c41','#3949ab','#c0ca33'];
 
 /* ================== utilidades ================== */
-const LS = { get:(k,d)=>{ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } },
-             set:(k,v)=>localStorage.setItem(k, JSON.stringify(v)) };
+// claves propias con prefijo pot_: el sitio github.io es el mismo de la app de servicios y no se deben pisar ni borrar sus datos
+const LS = { get:(k,d)=>{ try{ const v=JSON.parse(localStorage.getItem('pot_' + k)); return v==null?d:v; }catch(e){ return d; } },
+             set:(k,v)=>localStorage.setItem('pot_' + k, JSON.stringify(v)),
+             del:k=>localStorage.removeItem('pot_' + k),
+             borrarTodo:()=>Object.keys(localStorage).filter(k => k.startsWith('pot_')).forEach(k => localStorage.removeItem(k)) };
 const $ = id => document.getElementById(id);
 const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hoyStr = (dd=0) => { const d=new Date(); d.setDate(d.getDate()-dd); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
@@ -669,7 +672,7 @@ async function cambiarFinca(f) { yo.finca = f; LS.set('yo', yo); cerrarPanel(); 
 function salir() {
   if (mios().some(x => x.enviado === false)) { aviso('Tiene registros sin enviar. Espere a tener señal.', 4000); return; }
   abrirPanel(`<h2>¿Salir de la app en este celular?</h2><div class="sub">Para volver a entrar necesitará su enlace o su código.</div>
-    <div class="rej"><button class="bt b-sal" onclick="localStorage.clear();location.reload()">SÍ, SALIR</button><button class="bt b-gris" onclick="cerrarPanel()">NO</button></div>`);
+    <div class="rej"><button class="bt b-sal" onclick="LS.borrarTodo();location.reload()">SÍ, SALIR</button><button class="bt b-gris" onclick="cerrarPanel()">NO</button></div>`);
 }
 
 /* ================== datos y envío ================== */
@@ -733,7 +736,7 @@ async function entrar(codigo) {
     yo.finca = r.fincas.includes(antes) ? antes : r.fincas[0];
     LS.set('yo', yo);
   } catch (e) {
-    if (String(e && e.message || e).includes('CODIGO')) { yo = null; localStorage.removeItem('yo'); $('login').style.display = 'block'; aviso('Código no válido', 4000); return; }
+    if (String(e && e.message || e).includes('CODIGO')) { yo = null; LS.del('yo'); $('login').style.display = 'block'; aviso('Código no válido', 4000); return; }
     if (!yo) { $('login').style.display = 'block'; aviso('Sin señal. Intente de nuevo.'); return; }
   }
   $('login').style.display = 'none';
