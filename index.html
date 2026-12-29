@@ -85,6 +85,25 @@
   #ficha .detalle > div { padding:5px 0; border-bottom:1px solid #ddd; }
   #ficha .detalle b { color:#000; }
   #ficha .pie { font-size:14px; color:#444; margin-top:8px; }
+  /* ---- módulo CHEQUEO ---- */
+  #modoBox { display:flex; gap:6px; margin-top:10px; }
+  #modoBox button { flex:1; padding:12px 4px; font-size:17px; font-weight:bold; border:2px solid #888; border-radius:8px; background:#fff; }
+  #modoBox.oculto { display:none; }
+  #modoBox button.sel { background:#1f4e78; color:#fff; border-color:#1f4e78; }
+  .cqRes button, .cqTrat button { flex:0 1 32%; }
+  .cqRes button { min-width:31%; font-weight:bold; font-size:18px; padding:16px 4px; }
+  .cqRes button.sel { background:#1f4e78; border-color:#1f4e78; color:#fff; }
+  .cqTrat button { min-width:31%; font-size:14px; padding:12px 2px; }
+  .cqTrat button.sel { background:#e65100; border-color:#e65100; color:#fff; }
+  #cqFicha { margin-top:10px; border:3px solid #1f4e78; border-radius:12px; padding:12px; background:#fff; }
+  #cqFicha .num { font-size:38px; font-weight:bold; }
+  #cqFicha .ev { font-size:26px; font-weight:bold; color:#1f4e78; }
+  #cqFicha .dat { font-size:17px; margin-top:4px; }
+  #cqFicha .hist { font-size:14px; color:#333; margin-top:6px; white-space:pre-line; border-top:1px solid #ddd; padding-top:6px; }
+  #cqFicha .banda { margin-top:8px; padding:10px; border-radius:8px; font-weight:bold; font-size:18px; }
+  #cqFaltan .grp { font-weight:bold; margin:10px 0 4px; }
+  #cqFaltan button { flex:0 0 auto; min-width:0; padding:10px 12px; font-size:17px; }
+  #cqTabla tr { cursor:pointer; }
 </style>
 </head>
 <body>
@@ -105,6 +124,7 @@
       <button type="button" id="salir" style="border:1px solid #ccc;background:#fff;border-radius:8px;padding:6px 10px">Salir</button>
     </div>
     <select id="fincaSel" class="oculto" style="margin-top:8px"></select>
+    <div id="modoBox" class="oculto"><button type="button" data-m="SER" class="sel">SERVICIOS</button><button type="button" data-m="CHQ">CHEQUEO</button></div>
   </section>
 
   <!-- PASO 2: el servicio -->
@@ -144,6 +164,39 @@
     <button class="grande sec" id="corregir">Corregir</button>
   </section>
 
+  <!-- MÓDULO CHEQUEO (solo para quien tenga permiso en ACCESOS col H) -->
+  <section class="tarjeta oculto" id="chequeo">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div style="font-weight:bold;font-size:20px">CHEQUEO <span id="cqFinca"></span></div>
+      <div style="width:150px"><input type="date" id="cqFecha" style="font-size:17px;padding:8px"></div>
+    </div>
+    <div id="cqInfo" style="font-size:14px;color:#333;margin-top:4px"></div>
+    <div id="cqAvance" style="font-size:19px;font-weight:bold;margin-top:6px"></div>
+    <label>Número de la vaca (en el orden que entren)</label>
+    <div style="display:flex;gap:8px"><input id="cqNum" autocomplete="off" inputmode="numeric" placeholder="EJ. 1173" style="flex:1">
+      <button type="button" id="cqTecl" style="flex:0 0 auto;font-size:18px;font-weight:bold;padding:0 14px;border:2px solid #888;border-radius:8px;background:#fff">ABC</button></div>
+    <div id="cqSug" class="opciones" style="margin-top:6px"></div>
+    <div id="cqFicha" class="oculto"></div>
+    <div id="cqForm" class="oculto">
+      <label>Resultado</label>
+      <div class="opciones cqRes" id="cqRes"></div>
+      <div id="cqDiasBox" class="oculto"><label>Días de preñez (opcional)</label><input id="cqDias" inputmode="numeric" placeholder="EJ. 35"></div>
+      <label>Tratamiento / nota (puede tocar varios)</label>
+      <div class="opciones cqTrat" id="cqTrat"></div>
+      <label>Comentario (puede dictarlo con el micrófono del teclado)</label>
+      <textarea id="cqObs" rows="2"></textarea>
+      <button class="grande" id="cqGuardar">Guardar</button>
+      <button class="grande sec oculto" id="cqQuitar">Quitar esta anotación</button>
+    </div>
+    <div style="margin-top:16px">
+      <button type="button" id="cqVerFaltan" class="grande sec" style="margin-top:0">Ver las que faltan</button>
+      <div id="cqFaltan" class="oculto"></div>
+    </div>
+    <div style="margin-top:14px;font-weight:bold">Anotadas <span id="cqPend" class="pend"></span></div>
+    <div style="font-size:13px;color:#555">Toque una para corregirla.</div>
+    <table><thead><tr><th>Número</th><th>Resultado</th><th>Trat./coment.</th><th></th></tr></thead><tbody id="cqTabla"></tbody></table>
+  </section>
+
   <!-- Servicios de la finca (todos los que se registraron, de cualquier persona) -->
   <section class="tarjeta oculto" id="servFinca">
     <div style="display:flex;justify-content:space-between;align-items:center">
@@ -155,7 +208,7 @@
   </section>
 
   <!-- Lo registrado en este celular -->
-  <section class="tarjeta">
+  <section class="tarjeta" id="histSec">
     <div style="font-weight:bold">Registrados en este celular <span id="pendTxt" class="pend"></span></div>
     <table><thead><tr><th>Fecha</th><th>Número</th><th>Toro</th><th></th></tr></thead><tbody id="hist"></tbody></table>
   </section>
@@ -192,6 +245,8 @@ function pruebaLocal(fn, args) {
     if (fn === 'entrar') return res({ operario: a.operario, fincas: a.fincas, inseminadores: a.inseminadores || [a.operario], insemPorFinca: P.insemPorFinca || {}, toros: P.toros, operarios: P.operarios || [a.operario] });
     if (fn === 'obtenerVacas') return res(P.vacas);
     if (fn === 'serviciosFinca') return res(P.servicios || []);
+    if (fn === 'obtenerChequeo') return a.chequeo ? res(P.chequeo || { c: [], r: [] }) : rej(new Error('SIN PERMISO DE CHEQUEO'));
+    if (fn === 'guardarChequeo') { P.chq = (P.chq || []).concat(args[1]); return navigator.onLine ? res(args[1].map(x => ({ id: x.id, v: x.v }))) : rej('sin red'); }
     if (fn === 'guardarServicios') return navigator.onLine ? res(args[1].map(s => s.id)) : rej('sin red');
   });
 }
@@ -211,7 +266,7 @@ function mostrarSesion() {
   const dentro = !!yo;
   $('login').classList.toggle('oculto', dentro);
   ['quien','formulario','servFinca'].forEach(id => $(id).classList.toggle('oculto', !dentro));
-  if (!dentro) return;
+  if (!dentro) { if (typeof aplicarModo === 'function') aplicarModo(); return; }
   $('quienNombre').textContent = yo.operario;
   const fs = yo.fincas || [];
   if (!fs.includes(yo.finca)) yo.finca = fs[0];
@@ -225,6 +280,7 @@ function mostrarSesion() {
   llenar($('toro'), [...rec, ...(yo.toros || []).filter(t => !rec.includes(t))], '');
   mostrarOtro('toro','toroOtro');
   pintarFinca();
+  if (typeof aplicarModo === 'function') aplicarModo();
 }
 // inseminadores: primero los de la finca elegida, luego todos los demás
 function llenarInsem() {
@@ -243,19 +299,22 @@ async function entrar(codigo) {
     const r = await llamar('entrar', codigo);
     if (yo && yo.codigo !== codigo) { localStorage.removeItem('vacas'); _vacasMem = null; }
     const antes = yo && yo.finca;
-    yo = Object.assign({ codigo, finca: antes }, r); LS.set('yo', yo);
+    const chqAntes = !!(yo && yo.codigo === codigo && yo.chequeo);
+    yo = Object.assign({ codigo, finca: antes, chequeo: chqAntes }, r); LS.set('yo', yo);
     mostrarSesion(); bajarVacas(); enviar(); verFinca();
+    bajarChq();   // el módulo CHEQUEO aparece solo si el servidor entrega el listado a este código
   } catch (e) {
     if (String(e && e.message || e).includes('CODIGO')) { yo = null; localStorage.removeItem('yo'); mostrarSesion(); aviso('Código no válido'); }
     else if (yo) { mostrarSesion(); }   // sin señal: sigue con la sesión guardada
     else aviso('Sin señal. Intente de nuevo.');
   }
 }
-$('fincaSel').addEventListener('change', () => { yo.finca = $('fincaSel').value; LS.set('yo', yo); llenarInsem(); buscar(); pintarFinca(); verFinca(); });
+$('fincaSel').addEventListener('change', () => { yo.finca = $('fincaSel').value; LS.set('yo', yo); llenarInsem(); buscar(); pintarFinca(); verFinca(); $('cqNum').value = ''; cqBuscar(); pintarChq(); });
 $('btnEntrar').addEventListener('click', () => entrar($('codigo').value));
 $('salir').addEventListener('click', () => {
   if (LS.get('hist', []).some(h => !h.enviado)) return aviso('Hay servicios sin enviar. Espere señal antes de salir.');
-  yo = null; _vacasMem = null; ['yo','vacas','hist'].forEach(k => localStorage.removeItem(k)); Object.keys(localStorage).filter(k => k.startsWith('sf_')).forEach(k => localStorage.removeItem(k)); mostrarSesion();
+  if (LS.get('chqRes', []).some(x => x.v !== x.env)) return aviso('Hay chequeos sin enviar. Espere señal antes de salir.');
+  yo = null; _vacasMem = null; ['yo','vacas','hist','chqLista','chqRes','modo'].forEach(k => localStorage.removeItem(k)); Object.keys(localStorage).filter(k => k.startsWith('sf_')).forEach(k => localStorage.removeItem(k)); mostrarSesion();
 });
 
 function hoyISO() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
@@ -589,12 +648,205 @@ function estadoRed() {
   const n = LS.get('hist', []).filter(h => !h.enviado).length;
   $('red').textContent = navigator.onLine ? (n ? 'Enviando…' : 'En línea') : 'Sin señal';
 }
-window.addEventListener('online', () => { estadoRed(); enviar(); });
+window.addEventListener('online', () => { estadoRed(); enviar(); enviarChq(); });
 window.addEventListener('offline', estadoRed);
-setInterval(enviar, 60000);
+setInterval(() => { enviar(); enviarChq(); }, 60000);
+
+// ---------- MÓDULO CHEQUEO (solo si el servidor dice chequeo: true para este código) ----------
+// Listado: LS 'chqLista' {c, r}. Anotaciones: LS 'chqRes' [{id, finca, fecha, numero, grupo, evento, resultado,
+// dias, trat[], obs, enListado, creado, v, env}]. Pendiente de enviar = v !== env. Corregir = misma fila, v + 1.
+const CQ_RES = ['OK', 'P-FC', 'VACÍA', 'IUN', 'DESCARTE', 'ABORTO', 'M.E.', 'RX', 'NO PASÓ'];
+const CQ_TRAT = ['PROSTAL', 'PROSTAL NS', 'PROSTAL SERVIR', 'EST+VIT', 'OV', 'OJO AL CELO', 'SINCROGEST', 'LAV', 'EXCEDE',
+                 'VETERFLUCINA', 'SUCIA', 'METRITIS', 'RETENCIÓN', 'PIOMETRA', 'QUISTE', 'LACTO'];
+let modo = LS.get('modo', 'SER');
+let cqSel = null, cqRes = '', cqTrat = [], cqEnviando = false, cqForzar = false;
+
+function aplicarModo() {
+  const puede = !!(yo && yo.chequeo);
+  const m = puede ? modo : 'SER';
+  $('modoBox').classList.toggle('oculto', !puede);
+  [...$('modoBox').children].forEach(b => b.classList.toggle('sel', b.dataset.m === m));
+  const chq = !!yo && m === 'CHQ';
+  $('chequeo').classList.toggle('oculto', !chq);
+  if (yo) ['formulario', 'servFinca', 'histSec'].forEach(id => $(id).classList.toggle('oculto', chq));
+  if (chq) { $('confirmar').classList.add('oculto'); pintarChq(); }
+}
+$('modoBox').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  modo = b.dataset.m; LS.set('modo', modo); aplicarModo();
+  if (modo === 'CHQ') { bajarChq(); enviarChq(); }
+});
+
+function cqLista() {          // filas del listado de la finca elegida, como objetos
+  const d = LS.get('chqLista', { c: [], r: [] }), c = d.c || [], iF = c.indexOf('FINCA');
+  return (d.r || []).filter(r => r[iF] === (yo && yo.finca))
+    .map(r => { const o = {}; c.forEach((k, i) => o[k] = r[i]); return o; });
+}
+function cqTodas() {          // listado + resto de animales de la finca (para vacas que no están en el listado)
+  const l = cqLista(), ya = new Set(l.map(v => norm(v.NUMERO)));
+  vacasFinca().forEach(v => { if (!ya.has(norm(v.NUMERO))) { ya.add(norm(v.NUMERO)); l.push(Object.assign({ fuera: true }, v)); } });
+  return l;
+}
+function cqAnot() { return LS.get('chqRes', []).filter(x => x.finca === (yo && yo.finca) && x.fecha === $('cqFecha').value && x.resultado !== 'ANULADA'); }
+function bajarChq() {
+  if (!yo) return;
+  llamar('obtenerChequeo', yo.codigo).then(d => {
+    try { LS.set('chqLista', d || { c: [], r: [] }); } catch (e) { aviso('Memoria del celular llena.'); }
+    if (!yo.chequeo) { yo.chequeo = true; LS.set('yo', yo); aplicarModo(); }
+    pintarChq(); enviarChq();
+  }).catch(e => { const m = String(e && e.message || e);
+    if (m.includes('PERMISO') || m.includes('FUNCION NO VALIDA')) { if (yo.chequeo) { yo.chequeo = false; LS.set('yo', yo); aplicarModo(); } } });
+}
+
+function pintarChq() {
+  if (!yo || !yo.chequeo || modo !== 'CHQ') return;
+  $('cqFinca').textContent = yo.finca;
+  const l = cqLista();
+  const fl = l.length ? l[0]['FECHA CHEQUEO'] : '';
+  $('cqInfo').textContent = l.length ? 'Listado del ' + fl + ' · ' + l.length + ' animales' : 'No hay listado de chequeo de ' + yo.finca + ' en el celular (ábralo con señal). Igual puede anotar.';
+  const an = cqAnot(), hechas = new Set(an.map(x => norm(x.numero)));
+  const enL = l.filter(v => hechas.has(norm(v.NUMERO))).length;
+  const pfc = an.filter(x => x.resultado === 'P-FC').length;
+  const fuera = an.filter(x => !x.enListado).length;
+  $('cqAvance').textContent = 'Anotadas ' + enL + ' de ' + l.length + ' · Faltan ' + (l.length - enL) + ' · P-FC ' + pfc + (fuera ? ' · Fuera del listado ' + fuera : '');
+  // tabla de anotadas (la última primero)
+  const tb = $('cqTabla'); tb.innerHTML = '';
+  an.slice().sort((a, b) => b.creado - a.creado).forEach(x => {
+    const tr = document.createElement('tr');
+    [x.numero, x.resultado + (x.dias ? ' ' + x.dias + 'd' : ''), [x.trat.join(' '), x.obs].filter(Boolean).join(' · ')].forEach(t => {
+      const td = document.createElement('td'); td.textContent = t; tr.appendChild(td); });
+    const td = document.createElement('td'); const env = x.v === x.env; td.textContent = env ? '✔' : 'pendiente'; td.className = env ? 'ok' : 'pend'; tr.appendChild(td);
+    tr.onclick = () => { $('cqNum').value = x.numero; cqBuscar(); window.scrollTo(0, 0); };
+    tb.appendChild(tr);
+  });
+  const pend = LS.get('chqRes', []).filter(x => x.v !== x.env).length;
+  $('cqPend').textContent = pend ? '(' + pend + ' sin enviar)' : '';
+  if (!$('cqFaltan').classList.contains('oculto')) pintarFaltan();
+}
+function pintarFaltan() {
+  const box = $('cqFaltan'); box.innerHTML = '';
+  const hechas = new Set(cqAnot().map(x => norm(x.numero)));
+  const porG = {};
+  cqLista().filter(v => !hechas.has(norm(v.NUMERO))).forEach(v => (porG[v.GRUPO] = porG[v.GRUPO] || []).push(v));
+  Object.keys(porG).forEach(g => {
+    const t = document.createElement('div'); t.className = 'grp'; t.textContent = g + ' (' + porG[g].length + ')'; box.appendChild(t);
+    const o = document.createElement('div'); o.className = 'opciones';
+    porG[g].forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.textContent = v.NUMERO + ' ' + v.EVENTO;
+      b.onclick = () => { $('cqNum').value = v.NUMERO; cqBuscar(); window.scrollTo(0, 0); }; o.appendChild(b); });
+    box.appendChild(o);
+  });
+  if (!Object.keys(porG).length) box.textContent = 'No falta ninguna del listado.';
+}
+$('cqVerFaltan').addEventListener('click', () => {
+  const f = $('cqFaltan'), ver = f.classList.contains('oculto');
+  f.classList.toggle('oculto', !ver); $('cqVerFaltan').textContent = ver ? 'Ocultar las que faltan' : 'Ver las que faltan';
+  if (ver) pintarFaltan();
+});
+
+function cqBuscar() {
+  const q = norm($('cqNum').value), sug = $('cqSug');
+  sug.innerHTML = ''; $('cqFicha').classList.add('oculto'); $('cqForm').classList.add('oculto'); cqSel = null; cqForzar = false;
+  if (!q) return;
+  const todas = cqTodas();
+  const exacta = todas.find(v => norm(v.NUMERO) === q);
+  if (exacta) return cqFicha(exacta);
+  const qb = /^\d+$/.test(q) ? q.replace(/^0+/, '') : null;
+  const igual = qb ? todas.filter(v => base(v.NUMERO) === qb) : [];
+  const empieza = qb ? todas.filter(v => base(v.NUMERO) !== qb && base(v.NUMERO).startsWith(qb)) : [];
+  // una sola con ese número base y del listado: se abre; si hay varias, se elige
+  if (igual.length === 1 && !empieza.filter(v => !v.fuera).length) return cqFicha(igual[0]);
+  const vistos = new Set(), par = [];
+  [igual.filter(v => !v.fuera), igual.filter(v => v.fuera), empieza.filter(v => !v.fuera), todas.filter(v => norm(v.NUMERO).includes(q))]
+    .forEach(g => g.forEach(v => { if (!vistos.has(v.NUMERO) && par.length < 10) { vistos.add(v.NUMERO); par.push(v); } }));
+  par.forEach(v => { const b = document.createElement('button'); b.type = 'button'; b.textContent = v.NUMERO + (v.fuera ? ' *' : '');
+    b.onclick = () => { $('cqNum').value = v.NUMERO; cqBuscar(); }; sug.appendChild(b); });
+  if (par.some(v => v.fuera)) { const n = document.createElement('div'); n.style.cssText = 'width:100%;font-size:13px;color:#555'; n.textContent = '* no está en el listado de chequeo'; sug.appendChild(n); }
+  if (!par.length && q.length >= 2) {
+    const fi = $('cqFicha'); fi.innerHTML = ''; fi.classList.remove('oculto');
+    const d = document.createElement('div'); d.className = 'banda b-rojo'; d.style.cssText = 'background:var(--rojo);color:#fff';
+    d.textContent = 'La ' + $('cqNum').value.toUpperCase() + ' no está en ' + yo.finca + '. Revise el número. Si de verdad es así, toque Guardar dos veces.';
+    fi.appendChild(d);
+    cqSel = { NUMERO: $('cqNum').value.trim().toUpperCase().replace(/\s+/g, ' '), fuera: true, noFinca: true };
+    cqAbrirForm();
+  }
+}
+function cqFicha(v) {
+  cqSel = v;
+  const fi = $('cqFicha'); fi.innerHTML = ''; fi.classList.remove('oculto');
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const cab = el('div'); cab.style.cssText = 'display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px';
+  cab.appendChild(el('div', 'num', v.NUMERO));
+  cab.appendChild(el('div', 'ev', v.fuera ? (v['EST FERT'] || '') : (v.EVENTO || '')));
+  fi.appendChild(cab);
+  const ya = cqAnot().find(x => norm(x.numero) === norm(v.NUMERO));
+  if (ya) { const b = el('div', 'banda', 'YA ANOTADA: ' + ya.resultado + (ya.dias ? ' ' + ya.dias + ' D' : '') + (ya.trat.length ? ' · ' + ya.trat.join(' ') : '') + (ya.obs ? ' · ' + ya.obs : '') + '. Si guarda, se corrige.');
+    b.style.cssText = 'background:#ffd54f;color:#000'; fi.appendChild(b); }
+  if (v.fuera) { const b = el('div', 'banda', 'NO ESTÁ EN EL LISTADO DE CHEQUEO (sí está en ' + yo.finca + ')'); b.style.cssText = 'background:#ffd54f;color:#000'; fi.appendChild(b); }
+  if (!v.fuera) {
+    fi.appendChild(el('div', 'dat', [v.GRUPO, v.P ? 'P' + v.P : '', v.DPP ? v.DPP + ' días pp' : '', v['ULT LECHE'] ? v['ULT LECHE'] + ' kg' : ''].filter(Boolean).join(' · ')));
+    if (v.CALORES) fi.appendChild(el('div', 'dat', v.CALORES));
+    if (v.HISTORIAL) fi.appendChild(el('div', 'hist', String(v.HISTORIAL).split('\n').slice(-3).join('\n')));
+  } else {
+    fi.appendChild(el('div', 'dat', [v.GRUPO, v['FECHA ULT PARTO'] ? 'parto ' + v['FECHA ULT PARTO'] : '', v['COMENTARIO ULT CHEQUEO'] || ''].filter(Boolean).join(' · ')));
+  }
+  cqAbrirForm(ya);
+}
+function cqAbrirForm(ya) {
+  $('cqForm').classList.remove('oculto');
+  cqRes = ya ? ya.resultado : ''; cqTrat = ya ? ya.trat.slice() : [];
+  $('cqDias').value = ya ? (ya.dias || '') : ''; $('cqObs').value = ya ? ya.obs : '';
+  $('cqQuitar').classList.toggle('oculto', !ya);
+  cqPintarBotones();
+}
+function cqPintarBotones() {
+  const r = $('cqRes'); r.innerHTML = '';
+  CQ_RES.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.classList.toggle('sel', t === cqRes);
+    b.onclick = () => { cqRes = cqRes === t ? '' : t; cqPintarBotones(); }; r.appendChild(b); });
+  const tr = $('cqTrat'); tr.innerHTML = '';
+  CQ_TRAT.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.classList.toggle('sel', cqTrat.includes(t));
+    b.onclick = () => { cqTrat = cqTrat.includes(t) ? cqTrat.filter(x => x !== t) : [...cqTrat, t]; cqPintarBotones(); }; tr.appendChild(b); });
+  $('cqDiasBox').classList.toggle('oculto', cqRes !== 'P-FC');
+}
+function cqGrabar(resultado) {
+  if (!cqSel) return;
+  const obs = $('cqObs').value.trim().toUpperCase();
+  if (resultado !== 'ANULADA' && !resultado && !cqTrat.length && !obs) return aviso('Toque un resultado, un tratamiento o escriba un comentario.');
+  if (!$('cqFecha').value) return aviso('Falta la fecha del chequeo.');
+  if (cqSel.noFinca && !cqForzar) { cqForzar = true; return aviso('No está en la finca. Toque Guardar otra vez para guardarla igual.'); }
+  const todo = LS.get('chqRes', []);
+  let x = todo.find(r => r.finca === yo.finca && r.fecha === $('cqFecha').value && norm(r.numero) === norm(cqSel.NUMERO));
+  if (!x) { x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), finca: yo.finca, fecha: $('cqFecha').value,
+                  numero: cqSel.NUMERO, creado: Date.now(), v: 0, env: -1 }; todo.unshift(x); }
+  Object.assign(x, { grupo: cqSel.fuera ? '' : (cqSel.GRUPO || ''), evento: cqSel.fuera ? '' : (cqSel.EVENTO || ''),
+    resultado: resultado || 'SIN RESULTADO', dias: resultado === 'P-FC' ? $('cqDias').value.replace(/\D/g, '') : '', trat: cqTrat.slice(), obs,
+    enListado: !cqSel.fuera, creado: x.creado, v: (x.v || 0) + 1 });
+  LS.set('chqRes', todo.slice(0, 3000));
+  aviso(x.numero + ': ' + (resultado === 'ANULADA' ? 'quitada' : x.resultado) + ' ✔');
+  $('cqNum').value = ''; cqBuscar(); pintarChq(); enviarChq();
+  $('cqNum').focus();
+}
+$('cqGuardar').addEventListener('click', () => cqGrabar(cqRes));
+$('cqQuitar').addEventListener('click', () => cqGrabar('ANULADA'));
+$('cqNum').addEventListener('input', cqBuscar);
+$('cqTecl').addEventListener('click', () => { const i = $('cqNum'), num = i.inputMode === 'numeric'; i.inputMode = num ? 'text' : 'numeric'; $('cqTecl').textContent = num ? '123' : 'ABC'; i.blur(); setTimeout(() => i.focus(), 50); });
+$('cqFecha').addEventListener('change', () => { $('cqNum').value = ''; cqBuscar(); pintarChq(); });
+
+async function enviarChq() {
+  if (cqEnviando || !yo || !yo.chequeo) return;
+  const pend = LS.get('chqRes', []).filter(x => x.v !== x.env);
+  if (!pend.length) return;
+  cqEnviando = true;
+  try {
+    const ok = await llamar('guardarChequeo', yo.codigo, pend);
+    const todo = LS.get('chqRes', []);
+    ok.forEach(o => { const x = todo.find(r => r.id === o.id); if (x && x.v === o.v) x.env = o.v; });
+    LS.set('chqRes', todo);
+  } catch (e) { /* sin señal: queda en el celular y se reintenta */ }
+  finally { cqEnviando = false; pintarChq(); }
+}
 
 // ---------- inicio ----------
-$('fecha').value = hoyISO();
+$('fecha').value = hoyISO(); $('cqFecha').value = hoyISO();
 mostrarSesion(); pintar(); estadoRed();
 // Enlace personal: ...?k=CODIGO
 function codigoDelEnlace(cb) { cb(new URLSearchParams(location.search).get('k')); }
