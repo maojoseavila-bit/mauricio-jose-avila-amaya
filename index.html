@@ -679,7 +679,8 @@ $('modoBox').addEventListener('click', e => {
 
 function cqLista() {          // filas del listado de la finca elegida, como objetos
   const d = LS.get('chqLista', { c: [], r: [] }), c = d.c || [], iF = c.indexOf('FINCA');
-  return (d.r || []).filter(r => r[iF] === (yo && yo.finca))
+  const iS = c.indexOf('RES SOLO');   // filas que solo traen un resultado (vaca fuera del listado)
+  return (d.r || []).filter(r => r[iF] === (yo && yo.finca) && !(iS >= 0 && r[iS] === 'SI'))
     .map(r => { const o = {}; c.forEach((k, i) => o[k] = r[i]); return o; });
 }
 function cqTodas() {          // listado + resto de animales de la finca (para vacas que no están en el listado)
@@ -688,10 +689,28 @@ function cqTodas() {          // listado + resto de animales de la finca (para v
   return l;
 }
 function cqAnot() { return LS.get('chqRes', []).filter(x => x.finca === (yo && yo.finca) && x.fecha === $('cqFecha').value && x.resultado !== 'ANULADA'); }
+// Resultados que ya están en la hoja (p. ej. planilla de papel pasada por Claude): columnas RES * de LISTA CHEQUEO.
+// Se agregan al celular como ya enviados, sin pisar lo que se anotó en el celular.
+function cqIso(f) { const p = String(f || '').split('/'); return p.length === 3 ? (p[2].length === 2 ? '20' + p[2] : p[2]) + '-' + p[1].padStart(2, '0') + '-' + p[0].padStart(2, '0') : String(f || ''); }
+function cqTraerRes(d) {
+  const c = (d && d.c) || [], ix = k => c.indexOf(k);
+  if (ix('RES ID') < 0) return;
+  const todo = LS.get('chqRes', []); let n = 0;
+  (d.r || []).forEach(r => {
+    const id = r[ix('RES ID')], res = r[ix('RES RESULTADO')]; if (!id || !res) return;
+    const finca = r[ix('FINCA')], fecha = cqIso(r[ix('FECHA CHEQUEO')]), num = r[ix('NUMERO')];
+    if (todo.some(x => x.id === id || (x.finca === finca && x.fecha === fecha && norm(x.numero) === norm(num)))) return;
+    todo.push({ id, finca, fecha, numero: num, grupo: r[ix('GRUPO')] || '', evento: r[ix('EVENTO')] || '', resultado: res,
+      dias: r[ix('RES DIAS')] || '', trat: String(r[ix('RES TRAT')] || '').split(',').map(t => t.trim()).filter(Boolean),
+      obs: r[ix('RES OBS')] || '', enListado: r[ix('RES SOLO')] !== 'SI', creado: 0, v: 1, env: 1 });
+    n++;
+  });
+  if (n) LS.set('chqRes', todo.slice(-3000));
+}
 function bajarChq() {
   if (!yo) return;
   llamar('obtenerChequeo', yo.codigo).then(d => {
-    try { LS.set('chqLista', d || { c: [], r: [] }); } catch (e) { aviso('Memoria del celular llena.'); }
+    try { LS.set('chqLista', d || { c: [], r: [] }); cqTraerRes(d); } catch (e) { aviso('Memoria del celular llena.'); }
     if (!yo.chequeo) { yo.chequeo = true; LS.set('yo', yo); aplicarModo(); }
     pintarChq(); enviarChq();
   }).catch(e => { const m = String(e && e.message || e);
