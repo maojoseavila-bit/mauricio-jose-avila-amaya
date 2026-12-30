@@ -902,6 +902,7 @@ async function enviarChq() {
 // Sale de la base VACAS (TRATAMIENTO POST CHEQUEO del último chequeo de la finca). Sin cambios en el servidor.
 // OV: día 0 = fecha del chequeo; notas (1ra. y 2da.) = día 14, igual que la hoja TRATAMIENTOS OV.
 const DIAS_SEM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const CADA14 = ['FAGUA', 'EL BOLO'];   // se palpa cada 14 días: sin 1ra./2da. nota ni 2da. OV (Mauricio 30/12/26)
 const OV_PASOS = [[0, '3 ml de Gestar - am'], [7, '3 ml de Prostal - am'], [8, '2 ml de Prostal - am'], [9, '3 ml de Gestar - pm'], [10, 'Inseminar - am']];
 function fdmy(t) { const p = String(t || '').split('/'); if (p.length !== 3) return null; return new Date((p[2].length === 2 ? 2000 : 0) + Number(p[2]), Number(p[1]) - 1, Number(p[0])); }
 function fiso(t) { const p = String(t || '').split('-'); return p.length === 3 ? new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])) : null; }
@@ -943,13 +944,13 @@ function pintarProto() {
   $('protoCnt').textContent = 'Servidas ' + nServ + ' de ' + todas.length + (LS.get('protoAbierto', false) ? ' ▾' : ' ▸');
   const cu = $('protoCuerpo'); cu.innerHTML = ''; cu.classList.toggle('oculto', !LS.get('protoAbierto', false));
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-  const nota = mas(d0, 14);
+  const nota = mas(d0, 14), c14 = CADA14.includes(yo.finca);
   // qué toca hoy
   const hoyTxt = [];
   if (G[4].length) OV_PASOS.forEach(([n, t]) => { if (+mas(d0, n) === +hoy) hoyTxt.push('OV 1ra.: ' + t); });
-  const pend3 = G[3].filter(v => !serv[norm(v.NUMERO)]);
+  const pend3 = c14 ? [] : G[3].filter(v => !serv[norm(v.NUMERO)]);
   if (pend3.length) OV_PASOS.forEach(([n, t]) => { if (+mas(nota, n) === +hoy) hoyTxt.push('OV 2da.: ' + t); });
-  if (+nota === +hoy && G[5].length) hoyTxt.push('Aplicar PROSTAL a las de la 2da. nota');
+  if (!c14 && +nota === +hoy && G[5].length) hoyTxt.push('Aplicar PROSTAL a las de la 2da. nota');
   if (hoyTxt.length) cu.appendChild(el('div', 'hoy', 'HOY ' + DIAS_SEM[hoy.getDay()].toUpperCase() + ' ' + dm(hoy) + ': ' + hoyTxt.join(' · ')));
   const chips = lista => { const c = el('div', 'chips');
     lista.forEach(v => { const d = serv[norm(v.NUMERO)], b = el('button', 'chip' + (d ? ' ok' : ''));
@@ -974,10 +975,11 @@ function pintarProto() {
     w.appendChild(t); cu.appendChild(w); };
   grupo('1ra. OV', 'Inseminar el ' + DIAS_SEM[mas(d0, 10).getDay()].toLowerCase() + ' ' + dmy(mas(d0, 10)) + ' (am)', G[4]);
   if (G[4].length) cal('Calendario 1ra. OV', d0);
-  grupo('PROSTAL', 'Servir al celo. Si no se sirven, inician OV el ' + dmy(nota) + ' (1ra. nota)', G[3]);
+  grupo('PROSTAL', c14 ? 'Servir al celo' : 'Servir al celo. Si no se sirven, inician OV el ' + dmy(nota) + ' (1ra. nota)', G[3]);
   grupo('ESTÁTICAS', 'Servir al celo', G[2]);
   grupo('SUCIAS / EN TRATAMIENTO', 'En tratamiento', G[1], true);
-  grupo('2da. NOTA', 'Aplicar PROSTAL el ' + dmy(nota) + ' y servir al celo', G[5]);
+  if (c14) grupo('VACÍAS SIN TRATAMIENTO', 'Más de 36 días posparto. Se revisan en el próximo chequeo (' + dmy(nota) + ')', G[5]);
+  else grupo('2da. NOTA', 'Aplicar PROSTAL el ' + dmy(nota) + ' y servir al celo', G[5]);
   if (pend3.length) cal('Calendario 2da. OV (PROSTAL sin servir)', nota);
   cu.appendChild(el('div', 'pie', 'Se chulea sola cuando la vaca se sirve en la app. Toque un número para ver la ficha.'));
 }
