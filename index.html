@@ -140,6 +140,8 @@
   #proto .pfl { font-weight:bold; font-size:15px; }
   #proto .pft { font-size:14px; }
   #proto .pfn { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+  #proto .pc.prox { background:#f4f4f4; } #proto .pc.prox .n { color:#555; }
+  #proto .pprox { margin-top:8px; font-weight:bold; }
   #proto .pfn .pc { width:auto; border:1px solid #999; border-radius:6px; padding:5px 9px; }
   #proto table.pcal { border-top:2px solid #555; font-size:14px; }
   #proto table.pcal th { background:#eee; font-size:13px; }
@@ -955,7 +957,25 @@ function protoDatos() {
   // la vaca con OV va solo en OV; la de tratamiento (1) que también es +36 d (5) va en tratamiento y en 2da. nota
   ['1', '2', '3', '5'].forEach(k => G[k] = G[k].filter(v => !G[4].includes(v)));
   const todas = [...new Set([].concat(G[1], G[2], G[3], G[4], G[5]))];
-  return { fch, d0, hoy, serv, G, todas };
+  // LISTAS PARA SERVIR (se recalcula cada día): vacías sin tratamiento del chequeo que ya cumplen 50 DPP, y las del
+  // grupo 1 (sucias / tratamiento) que ya cumplieron 14 días del tratamiento (día del chequeo) y 50 DPP (Mauricio 30/12/26)
+  const c14 = CADA14.includes(yo.finca), enG = v => [1, 2, 3, 4].some(k => G[k].includes(v));
+  const vaciaOServ = v => /^(NC|DP)/i.test(v['EST FERT'] || '') || !!serv[norm(v.NUMERO)];
+  const desc = v => /^DESC/i.test(v['EST FERT'] || '') || /DESC/.test(String(v['COMENTARIO ULT CHEQUEO'] || '').toUpperCase());
+  const listas = [], proximas = [];
+  const pon = (v, desde, motivo) => { if (desde <= hoy) listas.push([v, motivo]); else if ((desde - hoy) / 86400000 <= 7) proximas.push([v, desde]); };
+  vacas.forEach(v => {
+    const parto = fdmy(v['FECHA ULT PARTO']); if (!parto || !vaciaOServ(v) || desc(v)) return;
+    const d50 = mas(parto, 50);
+    if (G[1].includes(v)) { const d = new Date(Math.max(+mas(d0, 14), +d50)); pon(v, d, 'tratada'); return; }
+    if (enG(v) || (!c14 && G[5].includes(v))) return;
+    if (v['ULT CHEQUEO'] !== fch && !G[5].includes(v)) return;
+    pon(v, d50, '');
+  });
+  const ord = (a, b) => String(a[0].NUMERO).localeCompare(String(b[0].NUMERO), 'es', { numeric: true });
+  listas.sort(ord); proximas.sort((a, b) => a[1] - b[1] || ord(a, b));
+  listas.forEach(([v]) => { if (!todas.includes(v)) todas.push(v); });
+  return { fch, d0, hoy, serv, G, todas, listas, proximas };
 }
 function pintarProto() {
   const sec = $('proto');
@@ -963,7 +983,7 @@ function pintarProto() {
   const D = ver ? protoDatos() : null;
   sec.classList.toggle('oculto', !D);
   if (!D) return;
-  const { d0, hoy, serv, G, todas } = D;
+  const { d0, hoy, serv, G, todas, listas, proximas } = D;
   const nServ = todas.filter(v => serv[norm(v.NUMERO)]).length;
   $('protoFecha').textContent = 'CHEQUEO ' + dmy(d0);
   $('protoCnt').textContent = 'Servidas ' + nServ + ' de ' + todas.length + (LS.get('protoAbierto', false) ? ' ▾' : ' ▸');
@@ -978,9 +998,10 @@ function pintarProto() {
   if (!c14 && +nota === +hoy && G[5].length) hoyTxt.push('Aplicar PROSTAL a las de la 2da. nota');
   if (hoyTxt.length) cu.appendChild(el('div', 'hoy', 'HOY ' + DIAS_SEM[hoy.getDay()].toUpperCase() + ' ' + dm(hoy) + ': ' + hoyTxt.join(' · ')));
   // ---- mismo formato de la hoja TRATAMIENTOS OV / PROTOCOLO CHEQUEO <FINCA> ----
-  const celda = (v, conCom) => { const d = serv[norm(v.NUMERO)], b = el('button', 'pc' + (d ? ' ok' : ''));
+  const celda = (v, conCom, extra) => { const d = serv[norm(v.NUMERO)], b = el('button', 'pc' + (d ? ' ok' : '') + (extra && extra.prox ? ' prox' : ''));
     b.type = 'button'; b.appendChild(el('span', 'n', (d ? '✔ ' : '') + v.NUMERO));
     if (conCom && v['COMENTARIO ULT CHEQUEO']) b.appendChild(el('span', 'c', v['COMENTARIO ULT CHEQUEO']));
+    if (extra && extra.txt && !d) b.appendChild(el('span', 'c', extra.txt));
     if (d) b.appendChild(el('span', 'c', 'servida ' + dm(d)));
     b.onclick = () => { $('numero').value = v.NUMERO; buscar(); $('formulario').scrollIntoView({ behavior: 'smooth' }); };
     return b; };
@@ -993,15 +1014,23 @@ function pintarProto() {
   cols.forEach(([tit, l, cc]) => { const c = el('div', 'pcol'); c.appendChild(el('div', 'pcab', tit));
     if (!l.length) c.appendChild(el('div', 'pvac', '—')); l.forEach(v => c.appendChild(celda(v, cc))); grid.appendChild(c); });
   const nov = [].concat(G[3], G[2], G[4], G[1]).filter(esNov);
-  const fila = (tit, txt, lista, cc) => { const f = el('div', 'pfila'); f.appendChild(el('div', 'pfl', tit));
+  const fila = (tit, txt, lista, cc, extras) => { const f = el('div', 'pfila'); f.appendChild(el('div', 'pfl', tit));
     if (txt) f.appendChild(el('div', 'pft', txt));
-    if (lista && lista.length) { const w = el('div', 'pfn'); lista.forEach(v => w.appendChild(celda(v, cc))); f.appendChild(w); }
-    t.appendChild(f); };
+    if (lista && lista.length) { const w = el('div', 'pfn'); lista.forEach((v, i) => w.appendChild(celda(v, cc, extras && extras[i]))); f.appendChild(w); }
+    t.appendChild(f); return f; };
   if (nov.length) fila('NOVILLAS:', '', nov, true);
   if (!c14) {
     fila('1ra. NOTA:', 'Vacas de prostal o estrumate que no se sirvieron inician OV el: ' + dmy(nota));
     fila('2da. NOTA:', 'Aplicar prostal o estrumate a las siguientes vacas el: ' + dmy(nota), G[5], false);
-  } else if (G[5].length) fila('VACÍAS SIN TRATAMIENTO:', 'Más de 36 días posparto. Se revisan en el próximo chequeo (' + dmy(nota) + ')', G[5], false);
+  }
+  { // se actualiza sola cada día
+    const dppHoy = v => { const p = fdmy(v['FECHA ULT PARTO']); return p ? Math.round((hoy - p) / 86400000) : ''; };
+    const f = fila('LISTAS PARA SERVIR HOY ' + dm(hoy) + ':', 'Vacías sin tratamiento con 50 días posparto o más, y sucias que ya cumplieron 14 días del tratamiento (y 50 días posparto).',
+      listas.map(x => x[0]), false, listas.map(([v, m]) => ({ txt: (m ? 'sucia · ' : '') + dppHoy(v) + ' DPP' })));
+    if (!listas.length) f.appendChild(el('div', 'pft', '— Ninguna hoy —'));
+    if (proximas.length) { f.appendChild(el('div', 'pft pprox', 'Próximos 7 días:'));
+      const w = el('div', 'pfn'); proximas.forEach(([v, d]) => w.appendChild(celda(v, false, { txt: 'desde ' + dm(d), prox: true }))); f.appendChild(w); }
+  }
   const cal = (titulo, ini) => { const tb = el('table', 'pcal');
     const h = el('tr'); [titulo, 'Día', 'Protocolo'].forEach(x => h.appendChild(el('th', '', x))); tb.appendChild(h);
     OV_PASOS.forEach(([n, txt]) => { const d = mas(ini, n), tr = el('tr', +d === +hoy ? 'hoyF' : (d < hoy ? 'paso' : ''));
