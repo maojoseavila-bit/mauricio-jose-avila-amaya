@@ -104,6 +104,31 @@
   #cqFaltan .grp { font-weight:bold; margin:10px 0 4px; }
   #cqFaltan button { flex:0 0 auto; min-width:0; padding:10px 12px; font-size:17px; }
   #cqTabla tr { cursor:pointer; }
+  /* ---- PROTOCOLO POST CHEQUEO (guía, plegada por defecto) ---- */
+  #proto { padding:0; overflow:hidden; border-left:6px solid #1f4e78; }
+  #protoCab { width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff; border:0; padding:12px 14px; font-size:17px; text-align:left; color:#111; }
+  #protoCab b { color:#1f4e78; }
+  #protoCab .cnt { font-size:15px; font-weight:bold; white-space:nowrap; }
+  #protoCuerpo { padding:0 14px 14px; }
+  #proto .hoy { background:#fff3cd; border:2px solid #f9a825; border-radius:8px; padding:8px 10px; font-weight:bold; margin:4px 0 8px; }
+  #proto .grp { margin-top:12px; }
+  #proto .grp .t { font-weight:bold; font-size:16px; }
+  #proto .grp .s { font-size:14px; color:#444; margin-bottom:4px; }
+  #proto .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  #proto .chip { border:2px solid #888; border-radius:8px; background:#fff; padding:7px 10px; font-size:17px; font-weight:bold; color:#000; }
+  #proto .chip small { display:block; font-size:12px; font-weight:normal; color:#444; }
+  #proto .chip.ok { border-color:var(--verde); background:#e3f1e4; color:var(--verde); }
+  #proto .chip.ok small { color:var(--verde); }
+  #proto table.cal { font-size:14px; margin-top:4px; }
+  #proto table.cal td { padding:4px 3px; }
+  #proto table.cal tr.hoyF td { background:#fff3cd; font-weight:bold; }
+  #proto table.cal tr.paso td { color:#888; }
+  #proto .pie { font-size:12px; color:#666; margin-top:10px; }
+  @media (min-width: 1000px) {   /* pantalla grande: la guía va al lado */
+    main { max-width:980px; display:grid; grid-template-columns:520px 1fr; gap:0 14px; align-items:start; }
+    main > section { grid-column:1; }
+    #proto { grid-column:2; grid-row:1 / span 20; position:sticky; top:10px; }
+  }
 </style>
 </head>
 <body>
@@ -125,6 +150,11 @@
     </div>
     <select id="fincaSel" class="oculto" style="margin-top:8px"></select>
     <div id="modoBox" class="oculto"><button type="button" data-m="SER" class="sel">SERVICIOS</button><button type="button" data-m="CHQ">CHEQUEO</button></div>
+  </section>
+
+  <section class="tarjeta oculto" id="proto">
+    <button type="button" id="protoCab"><span>📋 <b>PROTOCOLO</b> <span id="protoFecha"></span></span><span class="cnt" id="protoCnt"></span></button>
+    <div id="protoCuerpo" class="oculto"></div>
   </section>
 
   <!-- PASO 2: el servicio -->
@@ -281,6 +311,7 @@ function mostrarSesion() {
   mostrarOtro('toro','toroOtro');
   pintarFinca();
   if (typeof aplicarModo === 'function') aplicarModo();
+  if (typeof pintarProto === 'function') pintarProto();
 }
 // inseminadores: primero los de la finca elegida, luego todos los demás
 function llenarInsem() {
@@ -309,7 +340,7 @@ async function entrar(codigo) {
     else aviso('Sin señal. Intente de nuevo.');
   }
 }
-$('fincaSel').addEventListener('change', () => { yo.finca = $('fincaSel').value; LS.set('yo', yo); llenarInsem(); buscar(); pintarFinca(); verFinca(); $('cqNum').value = ''; cqBuscar(); pintarChq(); });
+$('fincaSel').addEventListener('change', () => { yo.finca = $('fincaSel').value; LS.set('yo', yo); llenarInsem(); buscar(); pintarFinca(); verFinca(); $('cqNum').value = ''; cqBuscar(); pintarChq(); pintarProto(); });
 $('btnEntrar').addEventListener('click', () => entrar($('codigo').value));
 $('salir').addEventListener('click', () => {
   if (LS.get('hist', []).some(h => !h.enviado)) return aviso('Hay servicios sin enviar. Espere señal antes de salir.');
@@ -346,7 +377,7 @@ function bajarVacas() {
   llamar('obtenerVacas', yo.codigo).then(v => {
     _vacasMem = v || [];
     try { localStorage.removeItem('vacas'); LS.set('vacas', _vacasMem); } catch (e) { aviso('Memoria del celular llena: la consulta solo sirve con señal.'); }
-    buscar();
+    buscar(); pintarProto();
   }).catch(() => {});
 }
 function diasDesde(ddmmaa) {
@@ -616,12 +647,13 @@ function pintar() {
   });
   const n = hist.filter(h => !h.enviado).length;
   $('pendTxt').textContent = n ? '(' + n + ' sin enviar)' : '';
+  if (typeof pintarProto === 'function' && yo) pintarProto();
 }
 // ---------- servicios de la finca ----------
 function verFinca() {
   if (!yo) return;
   const f = yo.finca;
-  llamar('serviciosFinca', yo.codigo, f).then(l => { LS.set('sf_' + f, { hora: new Date().toLocaleString('es-CO'), lista: l || [] }); pintarFinca(); }).catch(() => {});
+  llamar('serviciosFinca', yo.codigo, f).then(l => { LS.set('sf_' + f, { hora: new Date().toLocaleString('es-CO'), lista: l || [] }); pintarFinca(); pintarProto(); }).catch(() => {});
 }
 function pintarFinca() {
   if (!yo) return;
@@ -670,6 +702,7 @@ function aplicarModo() {
   $('chequeo').classList.toggle('oculto', !chq);
   if (yo) ['formulario', 'servFinca', 'histSec'].forEach(id => $(id).classList.toggle('oculto', chq));
   if (chq) { $('confirmar').classList.add('oculto'); pintarChq(); }
+  if (typeof pintarProto === 'function') pintarProto();
 }
 $('modoBox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -848,7 +881,7 @@ $('cqGuardar').addEventListener('click', () => cqGrabar(cqRes));
 $('cqQuitar').addEventListener('click', () => cqGrabar('ANULADA'));
 $('cqNum').addEventListener('input', cqBuscar);
 $('cqTecl').addEventListener('click', () => { const i = $('cqNum'), num = i.inputMode === 'numeric'; i.inputMode = num ? 'text' : 'numeric'; $('cqTecl').textContent = num ? '123' : 'ABC'; i.blur(); setTimeout(() => i.focus(), 50); });
-$('cqFecha').addEventListener('change', () => { $('cqNum').value = ''; cqBuscar(); pintarChq(); });
+$('cqFecha').addEventListener('change', () => { $('cqNum').value = ''; cqBuscar(); pintarChq(); pintarProto(); });
 
 async function enviarChq() {
   if (cqEnviando || !yo || !yo.chequeo) return;
@@ -863,6 +896,92 @@ async function enviarChq() {
   } catch (e) { /* sin señal: queda en el celular y se reintenta */ }
   finally { cqEnviando = false; pintarChq(); }
 }
+
+
+// ---------- PROTOCOLO POST CHEQUEO (guía: qué vacas y qué fechas; se chulean solas al servirlas) ----------
+// Sale de la base VACAS (TRATAMIENTO POST CHEQUEO del último chequeo de la finca). Sin cambios en el servidor.
+// OV: día 0 = fecha del chequeo; notas (1ra. y 2da.) = día 14, igual que la hoja TRATAMIENTOS OV.
+const DIAS_SEM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const OV_PASOS = [[0, '3 ml de Gestar - am'], [7, '3 ml de Prostal - am'], [8, '2 ml de Prostal - am'], [9, '3 ml de Gestar - pm'], [10, 'Inseminar - am']];
+function fdmy(t) { const p = String(t || '').split('/'); if (p.length !== 3) return null; return new Date((p[2].length === 2 ? 2000 : 0) + Number(p[2]), Number(p[1]) - 1, Number(p[0])); }
+function fiso(t) { const p = String(t || '').split('-'); return p.length === 3 ? new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])) : null; }
+function mas(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function dm(d) { return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); }
+function dmy(d) { return dm(d) + '/' + String(d.getFullYear()).slice(2); }
+function protoDatos() {
+  const vacas = vacasFinca(); if (!vacas.length) return null;
+  const conT = vacas.filter(v => /[1-5]\./.test(v['TRATAMIENTO POST CHEQUEO'] || '') && v['ULT CHEQUEO']);
+  if (!conT.length) return null;
+  const cuenta = {}; conT.forEach(v => cuenta[v['ULT CHEQUEO']] = (cuenta[v['ULT CHEQUEO']] || 0) + 1);
+  const fch = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a] || fdmy(b) - fdmy(a))[0];
+  const d0 = fdmy(fch), hoy = fiso(hoyISO());
+  if (!d0 || (hoy - d0) / 86400000 > 45) return null;      // chequeo viejo: no se muestra
+  // servidas desde el chequeo: base (ULT SERVICIO), servicios de la finca en la hoja y los de este celular
+  const serv = {};
+  const marca = (num, d) => { if (d && d >= d0) { const k = norm(num); if (!serv[k] || d > serv[k]) serv[k] = d; } };
+  vacas.forEach(v => marca(v.NUMERO, fdmy(v['ULT SERVICIO'])));
+  const sf = LS.get('sf_' + yo.finca, null);
+  ((sf && sf.lista) || []).forEach(s => { if (s.toro) marca(s.numero, fdmy(s.fecha)); });
+  LS.get('hist', []).forEach(h => { if (h.tipo !== 'CELO' && h.finca === yo.finca) marca(h.numero, fiso(h.fecha)); });
+  const g = k => vacas.filter(v => (v['TRATAMIENTO POST CHEQUEO'] || '').includes(k + '.') && (k === 5 || v['ULT CHEQUEO'] === fch))
+    .sort((a, b) => String(a.NUMERO).localeCompare(String(b.NUMERO), 'es', { numeric: true }));
+  const G = { 1: g(1), 2: g(2), 3: g(3), 4: g(4), 5: g(5) };
+  // la vaca con OV va solo en OV; la de tratamiento (1) que también es +36 d (5) va en tratamiento y en 2da. nota
+  ['1', '2', '3', '5'].forEach(k => G[k] = G[k].filter(v => !G[4].includes(v)));
+  const todas = [...new Set([].concat(G[1], G[2], G[3], G[4], G[5]))];
+  return { fch, d0, hoy, serv, G, todas };
+}
+function pintarProto() {
+  const sec = $('proto');
+  const ver = !!yo && !(yo.chequeo && modo === 'CHQ');
+  const D = ver ? protoDatos() : null;
+  sec.classList.toggle('oculto', !D);
+  if (!D) return;
+  const { d0, hoy, serv, G, todas } = D;
+  const nServ = todas.filter(v => serv[norm(v.NUMERO)]).length;
+  $('protoFecha').textContent = 'CHEQUEO ' + dmy(d0);
+  $('protoCnt').textContent = 'Servidas ' + nServ + ' de ' + todas.length + (LS.get('protoAbierto', false) ? ' ▾' : ' ▸');
+  const cu = $('protoCuerpo'); cu.innerHTML = ''; cu.classList.toggle('oculto', !LS.get('protoAbierto', false));
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const nota = mas(d0, 14);
+  // qué toca hoy
+  const hoyTxt = [];
+  if (G[4].length) OV_PASOS.forEach(([n, t]) => { if (+mas(d0, n) === +hoy) hoyTxt.push('OV 1ra.: ' + t); });
+  const pend3 = G[3].filter(v => !serv[norm(v.NUMERO)]);
+  if (pend3.length) OV_PASOS.forEach(([n, t]) => { if (+mas(nota, n) === +hoy) hoyTxt.push('OV 2da.: ' + t); });
+  if (+nota === +hoy && G[5].length) hoyTxt.push('Aplicar PROSTAL a las de la 2da. nota');
+  if (hoyTxt.length) cu.appendChild(el('div', 'hoy', 'HOY ' + DIAS_SEM[hoy.getDay()].toUpperCase() + ' ' + dm(hoy) + ': ' + hoyTxt.join(' · ')));
+  const chips = lista => { const c = el('div', 'chips');
+    lista.forEach(v => { const d = serv[norm(v.NUMERO)], b = el('button', 'chip' + (d ? ' ok' : ''));
+      b.type = 'button'; b.textContent = (d ? '✔ ' : '') + v.NUMERO;
+      if (d) b.appendChild(el('small', '', 'servida ' + dm(d)));
+      b.onclick = () => { $('numero').value = v.NUMERO; buscar(); $('formulario').scrollIntoView({ behavior: 'smooth' }); };
+      c.appendChild(b); });
+    return c; };
+  const grupo = (titulo, sub, lista, conCom) => {
+    if (!lista.length) return;
+    const w = el('div', 'grp'); w.appendChild(el('div', 't', titulo + ' (' + lista.length + ')'));
+    if (sub) w.appendChild(el('div', 's', sub));
+    if (conCom) { const c = el('div', 'chips');
+      lista.forEach(v => { const x = chips([v]).firstChild; x.appendChild(el('small', '', v['COMENTARIO ULT CHEQUEO'] || '')); c.appendChild(x); }); w.appendChild(c); }
+    else w.appendChild(chips(lista));
+    cu.appendChild(w);
+  };
+  const cal = (titulo, ini) => { const w = el('div', 'grp'); w.appendChild(el('div', 't', titulo));
+    const t = el('table', 'cal');
+    OV_PASOS.forEach(([n, txt]) => { const d = mas(ini, n), tr = el('tr', +d === +hoy ? 'hoyF' : (d < hoy ? 'paso' : ''));
+      [dmy(d), DIAS_SEM[d.getDay()], txt].forEach(x => tr.appendChild(el('td', '', x))); t.appendChild(tr); });
+    w.appendChild(t); cu.appendChild(w); };
+  grupo('1ra. OV', 'Inseminar el ' + DIAS_SEM[mas(d0, 10).getDay()].toLowerCase() + ' ' + dmy(mas(d0, 10)) + ' (am)', G[4]);
+  if (G[4].length) cal('Calendario 1ra. OV', d0);
+  grupo('PROSTAL', 'Servir al celo. Si no se sirven, inician OV el ' + dmy(nota) + ' (1ra. nota)', G[3]);
+  grupo('ESTÁTICAS', 'Servir al celo', G[2]);
+  grupo('SUCIAS / EN TRATAMIENTO', 'En tratamiento', G[1], true);
+  grupo('2da. NOTA', 'Aplicar PROSTAL el ' + dmy(nota) + ' y servir al celo', G[5]);
+  if (pend3.length) cal('Calendario 2da. OV (PROSTAL sin servir)', nota);
+  cu.appendChild(el('div', 'pie', 'Se chulea sola cuando la vaca se sirve en la app. Toque un número para ver la ficha.'));
+}
+$('protoCab').addEventListener('click', () => { LS.set('protoAbierto', !LS.get('protoAbierto', false)); pintarProto(); });
 
 // ---------- inicio ----------
 $('fecha').value = hoyISO(); $('cqFecha').value = hoyISO();
