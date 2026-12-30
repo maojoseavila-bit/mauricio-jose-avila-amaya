@@ -933,7 +933,10 @@ function dm(d) { return String(d.getDate()).padStart(2, '0') + '/' + String(d.ge
 function dmy(d) { return dm(d) + '/' + String(d.getFullYear()).slice(2); }
 function protoDatos() {
   const vacas = vacasFinca(); if (!vacas.length) return null;
-  const conT = vacas.filter(v => /[1-5]\./.test(v['TRATAMIENTO POST CHEQUEO'] || '') && v['ULT CHEQUEO']);
+  // PROTOCOLO CHEQUEO (base nueva) conserva en su grupo a la vaca servida después del chequeo; si no existe, TRATAMIENTO
+  const tienePC = Array.isArray(_vacasMem) ? vacas.some(x => 'PROTOCOLO CHEQUEO' in x) : ((_vacasMem && _vacasMem.c) || []).includes('PROTOCOLO CHEQUEO');
+  const PT = v => tienePC ? (v['PROTOCOLO CHEQUEO'] || '') : (v['TRATAMIENTO POST CHEQUEO'] || '');
+  const conT = vacas.filter(v => /[1-4]\./.test(PT(v)) && v['ULT CHEQUEO']);
   if (!conT.length) return null;
   const cuenta = {}; conT.forEach(v => cuenta[v['ULT CHEQUEO']] = (cuenta[v['ULT CHEQUEO']] || 0) + 1);
   const fch = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a] || fdmy(b) - fdmy(a))[0];
@@ -946,7 +949,7 @@ function protoDatos() {
   const sf = LS.get('sf_' + yo.finca, null);
   ((sf && sf.lista) || []).forEach(s => { if (s.toro) marca(s.numero, fdmy(s.fecha)); });
   LS.get('hist', []).forEach(h => { if (h.tipo !== 'CELO' && h.finca === yo.finca) marca(h.numero, fiso(h.fecha)); });
-  const g = k => vacas.filter(v => (v['TRATAMIENTO POST CHEQUEO'] || '').includes(k + '.') && (k === 5 || v['ULT CHEQUEO'] === fch))
+  const g = k => vacas.filter(v => PT(v).includes(k + '.') && (k === 5 || v['ULT CHEQUEO'] === fch))
     .sort((a, b) => String(a.NUMERO).localeCompare(String(b.NUMERO), 'es', { numeric: true }));
   const G = { 1: g(1), 2: g(2), 3: g(3), 4: g(4), 5: g(5) };
   // la vaca con OV va solo en OV; la de tratamiento (1) que también es +36 d (5) va en tratamiento y en 2da. nota
