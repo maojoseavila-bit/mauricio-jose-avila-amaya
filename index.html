@@ -130,10 +130,12 @@
   #proto .pcol { border-right:1px solid #999; min-width:0; }
   #proto .pcol:last-child { border-right:0; }
   #proto .pcab { background:#eee; font-weight:bold; font-size:13px; text-align:center; padding:5px 2px; border-bottom:1px solid #999; }
+  #proto .pgr { background:#f6f6f6; font-weight:bold; font-size:13px; padding:4px 6px; border-bottom:1px solid #ddd; color:#1f4e78; }
+  #proto .pfila .pgr { background:none; border:0; padding:6px 0 0; }
   #proto .pvac { text-align:center; color:#999; padding:6px 0; }
   #proto .pc { display:block; width:100%; border:0; border-bottom:1px solid #ddd; background:#fff; padding:6px 2px; text-align:center; color:#000; }
   #proto .pc .n { display:block; font-size:16px; font-weight:bold; }
-  #proto .pc .c { display:block; font-size:11px; color:#444; line-height:1.15; }
+  #proto .pc .c { display:block; font-size:11px; color:#444; line-height:1.15; overflow-wrap:anywhere; }
   #proto .pc.ok { background:#e3f1e4; }
   #proto .pc.ok .n, #proto .pc.ok .c { color:var(--verde); }
   #proto .pfila { border-top:2px solid #555; padding:6px 8px; }
@@ -1011,12 +1013,23 @@ function pintarProto() {
   const cols = [['PROSTAL', G[3].filter(v => !esNov(v)), false], ['ESTÁTICAS', G[2].filter(v => !esNov(v)), false],
                 ['1ra. OV', G[4].filter(v => !esNov(v)), false], ['SUCIAS', G[1].filter(v => !esNov(v)), true]];
   const grid = el('div', 'pgrid'); t.appendChild(grid);
+  // fincas con varios hatos (ej. LAS VEGAS H 1 / H 2): cada columna se separa por grupo, como en su hoja de protocolo
+  const grupos = [...new Set([].concat(G[1], G[2], G[3], G[4], G[5]).filter(v => !esNov(v)).map(v => v.GRUPO || ''))]
+    .sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  const porGrupo = grupos.length > 1;
+  const pintarLista = (cont, l, cc) => {
+    if (!porGrupo) { l.forEach(v => cont.appendChild(celda(v, cc))); return; }
+    grupos.forEach(gr => { const sub = l.filter(v => (v.GRUPO || '') === gr); if (!sub.length) return;
+      cont.appendChild(el('div', 'pgr', (gr || 'SIN GRUPO') + ':')); sub.forEach(v => cont.appendChild(celda(v, cc))); }); };
   cols.forEach(([tit, l, cc]) => { const c = el('div', 'pcol'); c.appendChild(el('div', 'pcab', tit));
-    if (!l.length) c.appendChild(el('div', 'pvac', '—')); l.forEach(v => c.appendChild(celda(v, cc))); grid.appendChild(c); });
+    if (!l.length) c.appendChild(el('div', 'pvac', '—')); pintarLista(c, l, cc); grid.appendChild(c); });
   const nov = [].concat(G[3], G[2], G[4], G[1]).filter(esNov);
   const fila = (tit, txt, lista, cc, extras) => { const f = el('div', 'pfila'); f.appendChild(el('div', 'pfl', tit));
     if (txt) f.appendChild(el('div', 'pft', txt));
-    if (lista && lista.length) { const w = el('div', 'pfn'); lista.forEach((v, i) => w.appendChild(celda(v, cc, extras && extras[i]))); f.appendChild(w); }
+    if (lista && lista.length) {
+      if (porGrupo && !extras && tit !== 'NOVILLAS:') grupos.forEach(gr => { const sub = lista.filter(v => (v.GRUPO || '') === gr); if (!sub.length) return;
+        f.appendChild(el('div', 'pgr', (gr || 'SIN GRUPO') + ':')); const w = el('div', 'pfn'); sub.forEach(v => w.appendChild(celda(v, cc))); f.appendChild(w); });
+      else { const w = el('div', 'pfn'); lista.forEach((v, i) => w.appendChild(celda(v, cc, extras && extras[i]))); f.appendChild(w); } }
     t.appendChild(f); return f; };
   if (nov.length) fila('NOVILLAS:', '', nov, true);
   if (!c14) {
