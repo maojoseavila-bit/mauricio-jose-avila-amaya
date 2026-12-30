@@ -124,6 +124,28 @@
   #proto table.cal tr.hoyF td { background:#fff3cd; font-weight:bold; }
   #proto table.cal tr.paso td { color:#888; }
   #proto .pie { font-size:12px; color:#666; margin-top:10px; }
+  #proto .ptab { border:2px solid #555; border-radius:6px; overflow:hidden; margin-top:4px; }
+  #proto .ptit { background:#d9d9d9; text-align:center; font-weight:bold; font-size:15px; padding:6px 4px; border-bottom:2px solid #555; }
+  #proto .pgrid { display:grid; grid-template-columns:repeat(4, 1fr); }
+  #proto .pcol { border-right:1px solid #999; min-width:0; }
+  #proto .pcol:last-child { border-right:0; }
+  #proto .pcab { background:#eee; font-weight:bold; font-size:13px; text-align:center; padding:5px 2px; border-bottom:1px solid #999; }
+  #proto .pvac { text-align:center; color:#999; padding:6px 0; }
+  #proto .pc { display:block; width:100%; border:0; border-bottom:1px solid #ddd; background:#fff; padding:6px 2px; text-align:center; color:#000; }
+  #proto .pc .n { display:block; font-size:16px; font-weight:bold; }
+  #proto .pc .c { display:block; font-size:11px; color:#444; line-height:1.15; }
+  #proto .pc.ok { background:#e3f1e4; }
+  #proto .pc.ok .n, #proto .pc.ok .c { color:var(--verde); }
+  #proto .pfila { border-top:2px solid #555; padding:6px 8px; }
+  #proto .pfl { font-weight:bold; font-size:15px; }
+  #proto .pft { font-size:14px; }
+  #proto .pfn { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+  #proto .pfn .pc { width:auto; border:1px solid #999; border-radius:6px; padding:5px 9px; }
+  #proto table.pcal { border-top:2px solid #555; font-size:14px; }
+  #proto table.pcal th { background:#eee; font-size:13px; }
+  #proto table.pcal td, #proto table.pcal th { padding:4px 6px; border-bottom:1px solid #ddd; }
+  #proto table.pcal tr.hoyF td { background:#fff3cd; font-weight:bold; }
+  #proto table.pcal tr.paso td { color:#888; }
   @media (min-width: 1000px) {   /* pantalla grande: la guía va al lado */
     main { max-width:980px; display:grid; grid-template-columns:520px 1fr; gap:0 14px; align-items:start; }
     main > section { grid-column:1; }
@@ -952,36 +974,39 @@ function pintarProto() {
   if (pend3.length) OV_PASOS.forEach(([n, t]) => { if (+mas(nota, n) === +hoy) hoyTxt.push('OV 2da.: ' + t); });
   if (!c14 && +nota === +hoy && G[5].length) hoyTxt.push('Aplicar PROSTAL a las de la 2da. nota');
   if (hoyTxt.length) cu.appendChild(el('div', 'hoy', 'HOY ' + DIAS_SEM[hoy.getDay()].toUpperCase() + ' ' + dm(hoy) + ': ' + hoyTxt.join(' · ')));
-  const chips = lista => { const c = el('div', 'chips');
-    lista.forEach(v => { const d = serv[norm(v.NUMERO)], b = el('button', 'chip' + (d ? ' ok' : ''));
-      b.type = 'button'; b.textContent = (d ? '✔ ' : '') + v.NUMERO;
-      if (d) b.appendChild(el('small', '', 'servida ' + dm(d)));
-      b.onclick = () => { $('numero').value = v.NUMERO; buscar(); $('formulario').scrollIntoView({ behavior: 'smooth' }); };
-      c.appendChild(b); });
-    return c; };
-  const grupo = (titulo, sub, lista, conCom) => {
-    if (!lista.length) return;
-    const w = el('div', 'grp'); w.appendChild(el('div', 't', titulo + ' (' + lista.length + ')'));
-    if (sub) w.appendChild(el('div', 's', sub));
-    if (conCom) { const c = el('div', 'chips');
-      lista.forEach(v => { const x = chips([v]).firstChild; x.appendChild(el('small', '', v['COMENTARIO ULT CHEQUEO'] || '')); c.appendChild(x); }); w.appendChild(c); }
-    else w.appendChild(chips(lista));
-    cu.appendChild(w);
-  };
-  const cal = (titulo, ini) => { const w = el('div', 'grp'); w.appendChild(el('div', 't', titulo));
-    const t = el('table', 'cal');
+  // ---- mismo formato de la hoja TRATAMIENTOS OV / PROTOCOLO CHEQUEO <FINCA> ----
+  const celda = (v, conCom) => { const d = serv[norm(v.NUMERO)], b = el('button', 'pc' + (d ? ' ok' : ''));
+    b.type = 'button'; b.appendChild(el('span', 'n', (d ? '✔ ' : '') + v.NUMERO));
+    if (conCom && v['COMENTARIO ULT CHEQUEO']) b.appendChild(el('span', 'c', v['COMENTARIO ULT CHEQUEO']));
+    if (d) b.appendChild(el('span', 'c', 'servida ' + dm(d)));
+    b.onclick = () => { $('numero').value = v.NUMERO; buscar(); $('formulario').scrollIntoView({ behavior: 'smooth' }); };
+    return b; };
+  const esNov = v => /^NOV/i.test(v.GRUPO || '') || v.CATEGORIA === 'NOVILLA';
+  const t = el('div', 'ptab'); cu.appendChild(t);
+  t.appendChild(el('div', 'ptit', 'TRATAMIENTOS ' + yo.finca + ' CHEQUEO ' + dmy(d0)));
+  const cols = [['PROSTAL', G[3].filter(v => !esNov(v)), false], ['ESTÁTICAS', G[2].filter(v => !esNov(v)), false],
+                ['1ra. OV', G[4].filter(v => !esNov(v)), false], ['SUCIAS', G[1].filter(v => !esNov(v)), true]];
+  const grid = el('div', 'pgrid'); t.appendChild(grid);
+  cols.forEach(([tit, l, cc]) => { const c = el('div', 'pcol'); c.appendChild(el('div', 'pcab', tit));
+    if (!l.length) c.appendChild(el('div', 'pvac', '—')); l.forEach(v => c.appendChild(celda(v, cc))); grid.appendChild(c); });
+  const nov = [].concat(G[3], G[2], G[4], G[1]).filter(esNov);
+  const fila = (tit, txt, lista, cc) => { const f = el('div', 'pfila'); f.appendChild(el('div', 'pfl', tit));
+    if (txt) f.appendChild(el('div', 'pft', txt));
+    if (lista && lista.length) { const w = el('div', 'pfn'); lista.forEach(v => w.appendChild(celda(v, cc))); f.appendChild(w); }
+    t.appendChild(f); };
+  if (nov.length) fila('NOVILLAS:', '', nov, true);
+  if (!c14) {
+    fila('1ra. NOTA:', 'Vacas de prostal o estrumate que no se sirvieron inician OV el: ' + dmy(nota));
+    fila('2da. NOTA:', 'Aplicar prostal o estrumate a las siguientes vacas el: ' + dmy(nota), G[5], false);
+  } else if (G[5].length) fila('VACÍAS SIN TRATAMIENTO:', 'Más de 36 días posparto. Se revisan en el próximo chequeo (' + dmy(nota) + ')', G[5], false);
+  const cal = (titulo, ini) => { const tb = el('table', 'pcal');
+    const h = el('tr'); [titulo, 'Día', 'Protocolo'].forEach(x => h.appendChild(el('th', '', x))); tb.appendChild(h);
     OV_PASOS.forEach(([n, txt]) => { const d = mas(ini, n), tr = el('tr', +d === +hoy ? 'hoyF' : (d < hoy ? 'paso' : ''));
-      [dmy(d), DIAS_SEM[d.getDay()], txt].forEach(x => tr.appendChild(el('td', '', x))); t.appendChild(tr); });
-    w.appendChild(t); cu.appendChild(w); };
-  grupo('1ra. OV', 'Inseminar el ' + DIAS_SEM[mas(d0, 10).getDay()].toLowerCase() + ' ' + dmy(mas(d0, 10)) + ' (am)', G[4]);
-  if (G[4].length) cal('Calendario 1ra. OV', d0);
-  grupo('PROSTAL', c14 ? 'Servir al celo' : 'Servir al celo. Si no se sirven, inician OV el ' + dmy(nota) + ' (1ra. nota)', G[3]);
-  grupo('ESTÁTICAS', 'Servir al celo', G[2]);
-  grupo('SUCIAS / EN TRATAMIENTO', 'En tratamiento', G[1], true);
-  if (c14) grupo('VACÍAS SIN TRATAMIENTO', 'Más de 36 días posparto. Se revisan en el próximo chequeo (' + dmy(nota) + ')', G[5]);
-  else grupo('2da. NOTA', 'Aplicar PROSTAL el ' + dmy(nota) + ' y servir al celo', G[5]);
-  if (pend3.length) cal('Calendario 2da. OV (PROSTAL sin servir)', nota);
-  cu.appendChild(el('div', 'pie', 'Se chulea sola cuando la vaca se sirve en la app. Toque un número para ver la ficha.'));
+      [dmy(d), DIAS_SEM[d.getDay()], txt].forEach(x => tr.appendChild(el('td', '', x))); tb.appendChild(tr); });
+    t.appendChild(tb); };
+  if (G[4].length) cal('1ra. OV', d0);
+  if (pend3.length) cal('2da. OV', nota);
+  cu.appendChild(el('div', 'pie', 'Verde con ✔ = ya servida en la app. Toque un número para ver la ficha.'));
 }
 $('protoCab').addEventListener('click', () => { LS.set('protoAbierto', !LS.get('protoAbierto', false)); pintarProto(); });
 
