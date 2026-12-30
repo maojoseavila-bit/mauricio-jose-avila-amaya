@@ -1028,8 +1028,6 @@ function pintarProto() {
     const f = fila('LISTAS PARA SERVIR HOY ' + dm(hoy) + ':', 'Vacías sin tratamiento con 50 días posparto o más, y sucias que ya cumplieron 14 días del tratamiento (y 50 días posparto).',
       listas.map(x => x[0]), false, listas.map(([v, m]) => ({ txt: (m ? 'sucia · ' : '') + dppHoy(v) + ' DPP' })));
     if (!listas.length) f.appendChild(el('div', 'pft', '— Ninguna hoy —'));
-    if (proximas.length) { f.appendChild(el('div', 'pft pprox', 'Próximos 7 días:'));
-      const w = el('div', 'pfn'); proximas.forEach(([v, d]) => w.appendChild(celda(v, false, { txt: 'desde ' + dm(d), prox: true }))); f.appendChild(w); }
   }
   const cal = (titulo, ini) => { const tb = el('table', 'pcal');
     const h = el('tr'); [titulo, 'Día', 'Protocolo'].forEach(x => h.appendChild(el('th', '', x))); tb.appendChild(h);
