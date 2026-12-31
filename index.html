@@ -934,6 +934,7 @@ async function enviarChq() {
 // OV: día 0 = fecha del chequeo; notas (1ra. y 2da.) = día 14, igual que la hoja TRATAMIENTOS OV.
 const DIAS_SEM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const CADA14 = ['FAGUA', 'EL BOLO'];   // se palpa cada 14 días: sin 1ra./2da. nota ni 2da. OV (Mauricio 30/12/26)
+const SIN_OV = ['SAN JUAN'];   // por ahora sin OV: sin 1ra. nota ni calendario 2da. OV (Mauricio 31/12/26)
 const OV_PASOS = [[0, '3 ml de Gestar - am'], [7, '3 ml de Prostal - am'], [8, '2 ml de Prostal - am'], [9, '3 ml de Gestar - pm'], [10, 'Inseminar - am']];
 function fdmy(t) { const p = String(t || '').split('/'); if (p.length !== 3) return null; return new Date((p[2].length === 2 ? 2000 : 0) + Number(p[2]), Number(p[1]) - 1, Number(p[0])); }
 function fiso(t) { const p = String(t || '').split('-'); return p.length === 3 ? new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])) : null; }
@@ -971,7 +972,16 @@ function protoDatos() {
   const desc = v => /^DESC/i.test(v['EST FERT'] || '') || /DESC/.test(String(v['COMENTARIO ULT CHEQUEO'] || '').toUpperCase());
   const listas = [], proximas = [];
   const pon = (v, desde, motivo) => { if (desde <= hoy) listas.push([v, motivo]); else if ((desde - hoy) / 86400000 <= 7) proximas.push([v, desde]); };
+  // NOVILLAS (sin parto): aptas = vacías ya chequeadas (CHVET) o servidas antes, sin tratamiento de este chequeo (Mauricio 31/12/26)
+  const nov0 = v => !fdmy(v['FECHA ULT PARTO']) && !Number(v.PARTOS || 0);
   vacas.forEach(v => {
+    if (nov0(v)) {
+      if (!vaciaOServ(v) || desc(v)) return;
+      if (G[1].includes(v)) { pon(v, mas(d0, 14), 'tratada'); return; }
+      if (enG(v) || (!c14 && G[5].includes(v))) return;
+      if (v['ULT CHEQUEO'] || Number(v.SERVICIOS || 0) > 0) pon(v, hoy, 'nov');
+      return;
+    }
     const parto = fdmy(v['FECHA ULT PARTO']); if (!parto || !vaciaOServ(v) || desc(v)) return;
     const d50 = mas(parto, 50);
     if (G[1].includes(v)) { const d = new Date(Math.max(+mas(d0, 14), +d50)); pon(v, d, 'tratada'); return; }
@@ -1000,7 +1010,8 @@ function pintarProto() {
   // qué toca hoy
   const hoyTxt = [];
   if (G[4].length) OV_PASOS.forEach(([n, t]) => { if (+mas(d0, n) === +hoy) hoyTxt.push('OV 1ra.: ' + t); });
-  const pend3 = c14 ? [] : G[3].filter(v => !serv[norm(v.NUMERO)]);
+  const sinOV = SIN_OV.includes(yo.finca);
+  const pend3 = (c14 || sinOV) ? [] : G[3].filter(v => !serv[norm(v.NUMERO)]);
   if (pend3.length) OV_PASOS.forEach(([n, t]) => { if (+mas(nota, n) === +hoy) hoyTxt.push('OV 2da.: ' + t); });
   if (!c14 && +nota === +hoy && G[5].length) hoyTxt.push('Aplicar PROSTAL a las de la 2da. nota');
   if (hoyTxt.length) cu.appendChild(el('div', 'hoy', 'HOY ' + DIAS_SEM[hoy.getDay()].toUpperCase() + ' ' + dm(hoy) + ': ' + hoyTxt.join(' · ')));
@@ -1038,13 +1049,13 @@ function pintarProto() {
     t.appendChild(f); return f; };
   if (nov.length) fila('NOVILLAS:', '', nov, true);
   if (!c14) {
-    fila('1ra. NOTA:', 'Vacas de prostal o estrumate que no se sirvieron inician OV el: ' + dmy(nota));
+    if (!sinOV) fila('1ra. NOTA:', 'Vacas de prostal o estrumate que no se sirvieron inician OV el: ' + dmy(nota));
     fila('2da. NOTA:', 'Aplicar prostal o estrumate a las siguientes vacas el: ' + dmy(nota), G[5], false);
   }
   { // se actualiza sola cada día
     const dppHoy = v => { const p = fdmy(v['FECHA ULT PARTO']); return p ? Math.round((hoy - p) / 86400000) : ''; };
-    const f = fila('LISTAS PARA SERVIR HOY ' + dm(hoy) + ':', 'Vacías sin tratamiento con 50 días posparto o más, y sucias que ya cumplieron 14 días del tratamiento (y 50 días posparto).',
-      listas.map(x => x[0]), false, listas.map(([v, m]) => ({ txt: (m ? 'sucia · ' : '') + dppHoy(v) + ' DPP' })));
+    const f = fila('LISTAS PARA SERVIR HOY ' + dm(hoy) + ':', 'Vacías sin tratamiento con 50 días posparto o más, novillas vacías ya chequeadas o servidas antes, y sucias que ya cumplieron 14 días del tratamiento (y 50 días posparto).',
+      listas.map(x => x[0]), false, listas.map(([v, m]) => ({ txt: m === 'nov' ? 'novilla' : (m ? 'sucia' + (dppHoy(v) !== '' ? ' · ' + dppHoy(v) + ' DPP' : '') : dppHoy(v) + ' DPP') })));
     if (!listas.length) f.appendChild(el('div', 'pft', '— Ninguna hoy —'));
   }
   const cal = (titulo, ini) => { const tb = el('table', 'pcal');
