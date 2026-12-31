@@ -402,6 +402,7 @@ function bajarVacas() {
   if (!yo) return;
   llamar('obtenerVacas', yo.codigo).then(v => {
     _vacasMem = v || [];
+    LS.set('vacasT', Date.now());
     try { localStorage.removeItem('vacas'); LS.set('vacas', _vacasMem); } catch (e) { aviso('Memoria del celular llena: la consulta solo sirve con señal.'); }
     buscar(); pintarProto();
   }).catch(() => {});
@@ -708,6 +709,10 @@ function estadoRed() {
 }
 window.addEventListener('online', () => { estadoRed(); enviar(); enviarChq(); });
 window.addEventListener('offline', estadoRed);
+// al volver a la app (estaba en segundo plano), bajar la base si tiene más de 10 minutos
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && yo && navigator.onLine && Date.now() - LS.get('vacasT', 0) > 600000) { bajarVacas(); verFinca(); }
+});
 setInterval(() => { enviar(); enviarChq(); }, 60000);
 
 // ---------- MÓDULO CHEQUEO (solo si el servidor dice chequeo: true para este código) ----------
