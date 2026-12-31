@@ -1026,7 +1026,7 @@ function pintarProto() {
   const esNov = v => /^NOV/i.test(v.GRUPO || '') || v.CATEGORIA === 'NOVILLA';
   const t = el('div', 'ptab'); cu.appendChild(t);
   t.appendChild(el('div', 'ptit', 'TRATAMIENTOS ' + yo.finca + ' CHEQUEO ' + dmy(d0)));
-  const cols = [['PROSTAL', G[3].filter(v => !esNov(v)), false], ['ESTÁTICAS', G[2].filter(v => !esNov(v)), false],
+  const cols = [['PROSTAL O CELO', G[3].filter(v => !esNov(v)), false], ['ESTÁTICAS', G[2].filter(v => !esNov(v)), false],
                 ['1ra. OV', G[4].filter(v => !esNov(v)), false], ['SUCIAS', G[1].filter(v => !esNov(v)), true]];
   const grid = el('div', 'pgrid'); t.appendChild(grid);
   // fincas con varios hatos (ej. LAS VEGAS H 1 / H 2): cada columna se separa por grupo, como en su hoja de protocolo
