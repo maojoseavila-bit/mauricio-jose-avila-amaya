@@ -355,23 +355,57 @@ function mostrarSesion() {
   fs.forEach(f => { const o = document.createElement('option'); o.value = f; o.textContent = f; sel.appendChild(o); });
   sel.value = yo.finca; sel.classList.toggle('oculto', fs.length < 2);
   llenarInsem();
-  // los toros usados últimamente en este celular salen primero
-  const rec = LS.get('torosRecientes', []).filter(t => (yo.toros || []).includes(t));
-  llenar($('toro'), [...rec, ...(yo.toros || []).filter(t => !rec.includes(t))], '');
-  mostrarOtro('toro','toroOtro');
+  llenarToros();
   pintarFinca();
   if (typeof aplicarModo === 'function') aplicarModo();
   if (typeof pintarProto === 'function') pintarProto();
 }
-// inseminadores: primero los de la finca elegida, luego todos los demás
-function llenarInsem() {
+// inseminadores: solo los de la finca elegida (ACCESOS col F); al final "OTRO INSEMINADOR" abre la lista completa (reemplazos)
+const OTRO_INS = '— OTRO INSEMINADOR —';
+let insTodos = false;
+function llenarInsem(elegido) {
   const ins = $('insem'); ins.innerHTML = '';
+  const ops = yo.operarios || [];
   const deFinca = (yo.insemPorFinca || {})[yo.finca] || yo.inseminadores || [];
-  const suyos = deFinca.filter(o => (yo.operarios || []).includes(o));
-  [...suyos, ...(yo.operarios || []).filter(o => !suyos.includes(o))].forEach((o, i) => {
-    if (i === suyos.length && suyos.length) { const sep = document.createElement('option'); sep.disabled = true; sep.textContent = '──────────'; ins.appendChild(sep); } const op = document.createElement('option'); op.value = o; op.textContent = o; ins.appendChild(op); });
-  const insGuardado = LS.get('ultimoInsem', '');
-  ins.value = suyos.includes(insGuardado) ? insGuardado : (suyos[0] || ((yo.operarios || []).includes(insGuardado) ? insGuardado : ''));
+  const suyos = deFinca.filter(o => ops.includes(o));
+  const otros = ops.filter(o => !suyos.includes(o)).sort();
+  const opt = (v, t, dis) => { const o = document.createElement('option'); o.value = v; o.textContent = t || v; if (dis) o.disabled = true; ins.appendChild(o); };
+  if (!suyos.length || insTodos) {
+    opt('', 'Seleccione…');
+    suyos.forEach(o => opt(o));
+    if (suyos.length) opt('', '── otros ──', true);
+    otros.forEach(o => opt(o));
+  } else {
+    suyos.forEach(o => opt(o));
+    opt(OTRO_INS);
+  }
+  const g = elegido !== undefined ? elegido : LS.get('ultimoInsem', '');
+  ins.value = suyos.includes(g) || (insTodos && ops.includes(g)) ? g : (elegido !== undefined ? '' : (suyos[0] || ''));
+}
+$('insem').addEventListener('change', () => {
+  if ($('insem').value === OTRO_INS) { insTodos = true; llenarInsem(''); aviso('Elija el inseminador que vino a reemplazar'); }
+});
+// toros: primero los más usados en la finca (último servicio de cada vaca + servicios de la app), luego todos en orden alfabético
+function torosFinca() {
+  const lista = yo.toros || [], cuenta = {};
+  const suma = t => { t = String(t || '').trim().toUpperCase(); if (t && lista.includes(t)) cuenta[t] = (cuenta[t] || 0) + 1; };
+  try { vacasFinca().forEach(v => suma(v['TORO ULT SERVICIO'])); } catch (e) {}
+  ((LS.get('sf_' + yo.finca, null) || {}).lista || []).forEach(s => suma(s.toro));
+  const top = Object.keys(cuenta).filter(t => cuenta[t] >= 2).sort((a, b) => cuenta[b] - cuenta[a] || a.localeCompare(b)).slice(0, 8);
+  return top.sort((a, b) => a.localeCompare(b));
+}
+function llenarToros() {
+  if (!yo) return;
+  const sel = $('toro'), antes = sel.value;
+  const top = torosFinca(), resto = [...(yo.toros || [])].sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = '';
+  const opt = (v, t, dis) => { const o = document.createElement('option'); o.value = v; o.textContent = t || v; if (dis) o.disabled = true; sel.appendChild(o); };
+  opt('', 'Seleccione…');
+  if (top.length) { opt('', '── más usados en ' + yo.finca + ' ──', true); top.forEach(t => opt(t)); opt('', '── todos (A-Z) ──', true); }
+  resto.forEach(t => opt(t));
+  opt(OTRO);
+  if (antes && antes !== '') sel.value = antes;
+  mostrarOtro('toro','toroOtro');
 }
 async function entrar(codigo) {
   codigo = String(codigo || '').trim().toUpperCase();
@@ -390,7 +424,7 @@ async function entrar(codigo) {
     else aviso('Sin señal. Intente de nuevo.');
   }
 }
-$('fincaSel').addEventListener('change', () => { if (typeof cqFechaMano !== 'undefined') cqFechaMano = false; yo.finca = $('fincaSel').value; LS.set('yo', yo); llenarInsem(); buscar(); pintarFinca(); verFinca(); $('cqNum').value = ''; cqBuscar(); pintarChq(); pintarProto(); });
+$('fincaSel').addEventListener('change', () => { if (typeof cqFechaMano !== 'undefined') cqFechaMano = false; yo.finca = $('fincaSel').value; LS.set('yo', yo); insTodos = false; llenarInsem(); llenarToros(); buscar(); pintarFinca(); verFinca(); $('cqNum').value = ''; cqBuscar(); pintarChq(); pintarProto(); });
 $('btnEntrar').addEventListener('click', () => entrar($('codigo').value));
 $('salir').addEventListener('click', () => {
   if (LS.get('hist', []).some(h => !h.enviado)) return aviso('Hay servicios sin enviar. Espere señal antes de salir.');
@@ -428,7 +462,7 @@ function bajarVacas() {
     _vacasMem = v || [];
     LS.set('vacasT', Date.now());
     try { localStorage.removeItem('vacas'); LS.set('vacas', _vacasMem); } catch (e) { aviso('Memoria del celular llena: la consulta solo sirve con señal.'); }
-    buscar(); pintarProto();
+    buscar(); pintarProto(); llenarToros();
   }).catch(() => {});
 }
 function diasDesde(ddmmaa) {
@@ -704,7 +738,7 @@ function pintar() {
 function verFinca() {
   if (!yo) return;
   const f = yo.finca;
-  llamar('serviciosFinca', yo.codigo, f).then(l => { LS.set('sf_' + f, { hora: new Date().toLocaleString('es-CO'), lista: l || [] }); pintarFinca(); pintarProto(); }).catch(() => {});
+  llamar('serviciosFinca', yo.codigo, f).then(l => { LS.set('sf_' + f, { hora: new Date().toLocaleString('es-CO'), lista: l || [] }); pintarFinca(); pintarProto(); llenarToros(); }).catch(() => {});
 }
 function pintarFinca() {
   if (!yo) return;
