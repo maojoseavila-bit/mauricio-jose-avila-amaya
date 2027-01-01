@@ -8,7 +8,8 @@
  *  - UN solo consecutivo para toda la regional RCB (sin EL AGRADO). Último usado en 2026: 3199 S6.
  *  - Formato "NNNN Sx": x = año de nacimiento - 2020 (2027 = S7). El número NO se reinicia con el año.
  *  - Reciben número: hembras de leche vivas, también las dos de unas mellizas hembra.
- *  - No reciben: machos, mortinatos, abortos, hembras de carne (H-Angus), freemartin (mellizos H y M).
+ *  - No reciben: machos, mortinatos, abortos, hembras de carne (H-Angus), freemartin (mellizos H y M)
+ *    y la hembra débil que se vende (H-débil VEN).
  */
 const HOJA_PAR = 'PARTOS';
 const HOJA_CONSEC = 'CONSECUTIVO';
@@ -60,7 +61,7 @@ function obtenerPartos(codigo) {
 }
 
 /**
- * Recibe partos del celular: [{id, finca, fecha 'yyyy-mm-dd', madre, crias:[{sexo:'H'|'M', estado:'VIVA'|'MORTINATO'|'ABORTO', carne:bool}], obs}].
+ * Recibe partos del celular: [{id, finca, fecha 'yyyy-mm-dd', madre, crias:[{sexo:'H'|'M', estado:'VIVA'|'MORTINATO'|'ABORTO', carne:bool, vende:bool}], obs}].
  * Un parto que ya llegó (mismo id) no se vuelve a numerar: devuelve lo que ya tiene (reintentos sin señal).
  * Devuelve [{id, ok, numeros[], linea, error}].
  */
@@ -111,12 +112,13 @@ function registrarPartos(codigo, lista) {
           else if (est === 'MORTINATO') txt = 'Mortinato';
           else if (c.sexo === 'M') txt = 'Macho';
           else if (c.carne) txt = 'H-Angus';
+          else if (c.vende) txt = 'H-débil VEN';
           else if (freemartin) txt = 'H freemartin';
           else if (!consec) txt = 'Hembra';
           else { ultimo += 1; num = ultimo + serie; numeros.push(num); txt = 'H(' + num + ')'; }
           partes.push(txt);
           return [p.id + '#' + (i + 1), new Date(p.creado || Date.now()), p.finca, fecha, madre, i + 1,
-                  c.sexo === 'M' ? 'MACHO' : 'HEMBRA', est, c.carne ? 'SI' : '', crias.length > 1 ? 'SI' : '',
+                  c.sexo === 'M' ? 'MACHO' : 'HEMBRA', est, c.carne ? 'SI' : (c.vende && c.sexo !== 'M' ? 'DEBIL VEN' : ''), crias.length > 1 ? 'SI' : '',
                   num, '', up_(p.obs), 'PENDIENTE', '', a.operario, new Date()];
         });
         const linea = 'Parto ' + madre + ' ' + (freemartin ? 'gemelos H y M freemartin' : partes.join(', '));
