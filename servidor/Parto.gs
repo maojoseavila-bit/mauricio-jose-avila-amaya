@@ -15,6 +15,8 @@
  * control diario (igual en todas las fincas), anotados en la hoja CIERRES (col A = último día del periodo).
  *  - Si la ternera muere en el MISMO periodo en que nació: para la empresa nunca existió. El parto se
  *    reporta como mortinato (ENT o VEN) y el número se pierde (ya estaba en la orejera; no se vuelve a usar).
+ *  - Aborto en la app = SOLO el que entra a ordeño (Mauricio 01/01/27): se cuenta como parto sin número, línea "Parto 219 ABO-38"
+ *    (38 = días que le faltaban al parto); en InterHerd va PAR con cría muerta + ABO el mismo día con ese comentario.
  *  - Si muere después de un cierre: baja normal el día de la muerte ("Muerte ternera 3200 S7 Neumonia ENT").
  */
 const HOJA_PAR = 'PARTOS';
@@ -185,7 +187,7 @@ function registrarPartos(codigo, lista) {
         const filasP = crias.map((c, i) => {
           const est = ['VIVA','MORTINATO','ABORTO'].includes(c.estado) ? c.estado : 'VIVA';
           let num = '', txt;
-          if (est === 'ABORTO') txt = 'Aborto';
+          if (est === 'ABORTO') txt = Number(c.faltan) > 0 ? 'ABO-' + Math.round(Number(c.faltan)) : 'ABO';   // aborto que entra a ordeño: días que faltaban al parto
           else if (est === 'MORTINATO') txt = 'Mortinato';
           else if (c.sexo === 'M') txt = 'Macho';
           else if (c.carne) txt = 'H-Angus';
@@ -196,7 +198,7 @@ function registrarPartos(codigo, lista) {
           partes.push(txt);
           return [p.id + '#' + (i + 1), new Date(p.creado || Date.now()), p.finca, fecha, madre, i + 1,
                   c.sexo === 'M' ? 'MACHO' : 'HEMBRA', est, c.carne ? 'SI' : (c.vende && c.sexo !== 'M' ? 'DEBIL VEN' : ''), crias.length > 1 ? 'SI' : '',
-                  num, '', up_(p.obs), 'PENDIENTE', '', a.operario, new Date(), '', '', '', '', '', ''];
+                  num, '', [est === 'ABORTO' && Number(c.faltan) > 0 ? 'ABORTO, FALTABAN ' + Math.round(Number(c.faltan)) + ' DIAS AL PARTO' : '', up_(p.obs)].filter(Boolean).join(' - '), 'PENDIENTE', '', a.operario, new Date(), '', '', '', '', '', ''];
         });
         const linea = 'Parto ' + madre + ' ' + (freemartin ? 'gemelos H y M freemartin' : partes.join(', '));
         filasP.forEach(r => { r[11] = linea; nuevas.push(r); });
