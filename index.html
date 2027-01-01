@@ -388,7 +388,7 @@ async function entrar(codigo) {
     else aviso('Sin señal. Intente de nuevo.');
   }
 }
-$('fincaSel').addEventListener('change', () => { yo.finca = $('fincaSel').value; LS.set('yo', yo); llenarInsem(); buscar(); pintarFinca(); verFinca(); $('cqNum').value = ''; cqBuscar(); pintarChq(); pintarProto(); });
+$('fincaSel').addEventListener('change', () => { if (typeof cqFechaMano !== 'undefined') cqFechaMano = false; yo.finca = $('fincaSel').value; LS.set('yo', yo); llenarInsem(); buscar(); pintarFinca(); verFinca(); $('cqNum').value = ''; cqBuscar(); pintarChq(); pintarProto(); });
 $('btnEntrar').addEventListener('click', () => entrar($('codigo').value));
 $('salir').addEventListener('click', () => {
   if (LS.get('hist', []).some(h => !h.enviado)) return aviso('Hay servicios sin enviar. Espere señal antes de salir.');
@@ -804,7 +804,7 @@ function bajarChq() {
     if (m.includes('PERMISO') || m.includes('FUNCION NO VALIDA')) { if (yo.chequeo) { yo.chequeo = false; LS.set('yo', yo); aplicarModo(); } } });
 }
 
-let cqFiltro = 'TODAS', cqGrupo = LS.get('cqGrupo', '');
+let cqFiltro = 'TODAS', cqGrupo = LS.get('cqGrupo', ''), cqFechaMano = false;
 function cqMostrar(v) {   // filtro del buscador sobre el listado
   const q = norm($('cqNum').value); if (!q) return true;
   const n = norm(v.NUMERO); if (n.startsWith(q) || n.includes(q)) return true;
@@ -815,6 +815,8 @@ function pintarChq() {
   $('cqFinca').textContent = yo.finca;
   const l = cqLista();
   const fl = l.length ? l[0]['FECHA CHEQUEO'] : '';
+  // la fecha del chequeo es la del listado (como la planilla impresa), salvo que se cambie a mano
+  if (!cqFechaMano) { const f0 = fl ? cqIso(fl) : hoyISO(); if ($('cqFecha').value !== f0) $('cqFecha').value = f0; }
   $('cqInfo').textContent = l.length ? 'Listado del ' + fl + ' · ' + l.length + ' animales' : 'No hay listado de chequeo de ' + yo.finca + ' en el celular (ábralo con señal). Igual puede buscar y anotar.';
   const an = cqAnot(), porNum = {}; an.forEach(x => porNum[norm(x.numero)] = x);
   const enL = l.filter(v => porNum[norm(v.NUMERO)]).length;
@@ -975,7 +977,7 @@ $('cqGuardar').addEventListener('click', () => cqGrabar(cqRes));
 $('cqQuitar').addEventListener('click', () => cqGrabar('ANULADA'));
 $('cqNum').addEventListener('input', cqBuscar);
 $('cqTecl').addEventListener('click', () => { const i = $('cqNum'), num = i.inputMode === 'numeric'; i.inputMode = num ? 'text' : 'numeric'; $('cqTecl').textContent = num ? '123' : 'ABC'; i.blur(); setTimeout(() => i.focus(), 50); });
-$('cqFecha').addEventListener('change', () => { $('cqNum').value = ''; cqCerrarHoja(); cqBuscar(); pintarProto(); });
+$('cqFecha').addEventListener('change', () => { cqFechaMano = true; $('cqNum').value = ''; cqCerrarHoja(); cqBuscar(); pintarProto(); });
 
 async function enviarChq() {
   if (cqEnviando || !yo || !yo.chequeo) return;
