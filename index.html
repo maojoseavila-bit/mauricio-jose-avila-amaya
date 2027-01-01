@@ -379,7 +379,7 @@ function pruebaLocal(fn, args) {
       P.ultimo = P.ultimo || 3199; P.partos = P.partos || [];
       return res(args[1].map(p => { const ya = P.partos.filter(r => r.id.split('#')[0] === p.id); if (ya.length) return { id: p.id, ok: true, numeros: ya.map(r => r.numero).filter(Boolean), linea: ya[0].linea };
         const fm = p.crias.length > 1 && p.crias.some(c => c.sexo === 'M') && p.crias.some(c => c.sexo === 'H'); const nums = [], partes = [];
-        const filas = p.crias.map((c, i) => { let n = '', t; if (c.estado !== 'VIVA') t = c.estado === 'ABORTO' ? 'Aborto' : 'Mortinato'; else if (c.sexo === 'M') t = 'Macho'; else if (c.carne) t = 'H-Angus'; else if (fm) t = 'H freemartin'; else { P.ultimo++; n = P.ultimo + ' S' + (Number(p.fecha.slice(0, 4)) - 2020); nums.push(n); t = 'H(' + n + ')'; } partes.push(t);
+        const filas = p.crias.map((c, i) => { let n = '', t; if (c.estado !== 'VIVA') t = c.estado === 'ABORTO' ? 'Aborto' : 'Mortinato'; else if (c.sexo === 'M') t = 'Macho'; else if (c.carne) t = 'H-Angus'; else if (c.vende) t = 'H-débil VEN'; else if (fm) t = 'H freemartin'; else { P.ultimo++; n = P.ultimo + ' S' + (Number(p.fecha.slice(0, 4)) - 2020); nums.push(n); t = 'H(' + n + ')'; } partes.push(t);
           return { id: p.id + '#' + (i + 1), finca: p.finca, fecha: p.fecha, madre: p.madre, cria: i + 1, sexo: c.sexo === 'M' ? 'MACHO' : 'HEMBRA', estado: c.estado, carne: c.carne ? 'SI' : '', numero: n, ih: 'PENDIENTE' }; });
         const linea = 'Parto ' + p.madre + ' ' + (fm ? 'gemelos H y M freemartin' : partes.join(', ')); filas.forEach(f => { f.linea = linea; P.partos.push(f); });
         return { id: p.id, ok: true, numeros: nums, linea }; }));
@@ -1150,14 +1150,16 @@ function parPintarCrias() {
     box.appendChild(d2);
     if (x.sexo === 'H' && x.estado === 'VIVA') { const d3 = el('div', 'parOp'); d3.style.marginTop = '6px';
       const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Cruce de carne (Angus)'; b.classList.toggle('sel', !!x.carne);
-      b.onclick = () => { x.carne = !x.carne; parPintarCrias(); }; d3.appendChild(b); box.appendChild(d3); }
+      b.onclick = () => { x.carne = !x.carne; if (x.carne) x.vende = false; parPintarCrias(); }; d3.appendChild(b);
+      const bv = document.createElement('button'); bv.type = 'button'; bv.textContent = 'Débil, se vende'; bv.classList.toggle('sel', !!x.vende);
+      bv.onclick = () => { x.vende = !x.vende; if (x.vende) x.carne = false; parPintarCrias(); }; d3.appendChild(bv); box.appendChild(d3); }
     c.appendChild(box);
   });
 }
 function parReglaTxt(crias, consec) {   // lo mismo que decide el servidor, para mostrarlo antes de guardar
   const fm = crias.length > 1 && crias.some(c => c.sexo === 'M') && crias.some(c => c.sexo === 'H');
   return crias.map(c => c.estado === 'ABORTO' ? 'Aborto (sin número)' : c.estado === 'MORTINATO' ? 'Mortinato (sin número)' : c.sexo === 'M' ? 'Macho (sin número, sale)'
-    : c.carne ? 'H-Angus (sin número, sale)' : fm ? 'Hembra freemartin (sin número, sale)' : consec ? 'Hembra: RECIBE CONSECUTIVO' : 'Hembra (esta finca aún no tiene consecutivo)');
+    : c.carne ? 'H-Angus (sin número, sale)' : c.vende ? 'H-débil, se vende (sin número)' : fm ? 'Hembra freemartin (sin número, sale)' : consec ? 'Hembra: RECIBE CONSECUTIVO' : 'Hembra (esta finca aún no tiene consecutivo)');
 }
 function pintarPar() {
   if (!yo || !yo.parto || modo !== 'PAR') return;
@@ -1222,7 +1224,7 @@ $('parCorregir').addEventListener('click', () => { $('parConf').classList.add('o
 $('parGuardar').addEventListener('click', () => {
   const todo = LS.get('parRes', []);
   todo.unshift({ id: 'P' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), finca: yo.finca, fecha: $('parFecha').value,
-    madre: parMadre.NUMERO, crias: parCrias.map(c => ({ sexo: c.sexo, estado: c.estado, carne: !!c.carne })), obs: $('parObs').value.trim().toUpperCase(),
+    madre: parMadre.NUMERO, crias: parCrias.map(c => ({ sexo: c.sexo, estado: c.estado, carne: c.sexo === 'H' && c.estado === 'VIVA' && !!c.carne, vende: c.sexo === 'H' && c.estado === 'VIVA' && !!c.vende })), obs: $('parObs').value.trim().toUpperCase(),
     creado: Date.now(), env: false });
   LS.set('parRes', todo.slice(0, 500));
   aviso('Parto de la ' + parMadre.NUMERO + ' guardado ✔');
