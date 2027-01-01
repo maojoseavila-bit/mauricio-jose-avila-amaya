@@ -397,11 +397,11 @@ function torosFinca() {
 function llenarToros() {
   if (!yo) return;
   const sel = $('toro'), antes = sel.value;
-  const top = torosFinca(), resto = [...(yo.toros || [])].sort((a, b) => a.localeCompare(b));
+  const top = torosFinca(), resto = [...(yo.toros || [])].filter(t => !top.includes(t)).sort((a, b) => a.localeCompare(b));
   sel.innerHTML = '';
   const opt = (v, t, dis) => { const o = document.createElement('option'); o.value = v; o.textContent = t || v; if (dis) o.disabled = true; sel.appendChild(o); };
   opt('', 'Seleccione…');
-  if (top.length) { opt('', '── más usados en ' + yo.finca + ' ──', true); top.forEach(t => opt(t)); opt('', '── todos (A-Z) ──', true); }
+  if (top.length) { top.forEach(t => opt(t)); opt('', '──────────', true); }
   resto.forEach(t => opt(t));
   opt(OTRO);
   if (antes && antes !== '') sel.value = antes;
