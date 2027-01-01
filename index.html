@@ -142,6 +142,12 @@
   .parFila .err { color:#b3261e; font-weight:bold; }
   .parFila .pend { color:#e65100; font-weight:bold; }
   .parLinea { font-family:monospace; background:#f3f3f3; padding:2px 4px; border-radius:4px; }
+  .parBaja { margin-top:6px; padding:8px; border:1px solid #bbb; border-radius:8px; background:#fafafa; }
+  .parBaja .fila { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:4px 0; }
+  .parBaja button.sel { background:#1b5e20; color:#fff; }
+  .parBaja .aviso { font-size:14px; margin:6px 0; }
+  .parMuerta { color:#6d4c41; font-weight:bold; }
+  .parNota { font-size:13px; color:#6d4c41; margin-top:4px; }
   /* ---- PROTOCOLO POST CHEQUEO (guía, plegada por defecto) ---- */
   #proto { padding:0; overflow:hidden; border-left:6px solid #1f4e78; }
   #protoCab { width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff; border:0; padding:12px 14px; font-size:17px; text-align:left; color:#111; }
@@ -373,7 +379,13 @@ function pruebaLocal(fn, args) {
     if (fn === 'obtenerChequeo') return a.chequeo ? res(P.chequeo || { c: [], r: [] }) : rej(new Error('SIN PERMISO DE CHEQUEO'));
     if (fn === 'guardarChequeo') { P.chq = (P.chq || []).concat(args[1]); return navigator.onLine ? res(args[1].map(x => ({ id: x.id, v: x.v }))) : rej('sin red'); }
     if (fn === 'guardarServicios') return navigator.onLine ? res(args[1].map(s => s.id)) : rej('sin red');
-    if (fn === 'obtenerPartos') return a.parto ? res({ ultimo: P.ultimo || 3199, fincasConsec: P.fincasConsec || [], filas: P.partos || [] }) : rej(new Error('SIN PERMISO DE PARTO'));
+    if (fn === 'bajaCria') { const b = args[1], r = (P.partos || []).find(x => x.id === b.id); if (!r) return rej(new Error('NO ENCONTRÉ ESA TERNERA'));
+      const mismo = !(P.cierres || []).some(c => c >= r.fecha && c < b.fecha); r.bajaFecha = b.fecha; r.bajaDestino = b.destino;
+      if (mismo) { const l = r.linea.replace('H(' + r.numero + ')', 'Mortinato ' + b.destino); P.partos.filter(x => x.id.split('#')[0] === r.id.split('#')[0]).forEach(x => x.linea = l);
+        r.bajaTipo = 'MURIO EN EL PERIODO (NUMERO PERDIDO)'; r.lineaBaja = 'Corregir el parto: ' + l; }
+      else { r.bajaTipo = 'NORMAL'; r.lineaBaja = 'Muerte ternera ' + r.numero + ' ' + b.destino; }
+      return res({ ok: true }); }
+    if (fn === 'obtenerPartos') return a.parto ? res({ ultimo: P.ultimo || 3199, fincasConsec: P.fincasConsec || [], filas: P.partos || [], cierres: P.cierres || [] }) : rej(new Error('SIN PERMISO DE PARTO'));
     if (fn === 'registrarPartos') {
       if (!navigator.onLine) return rej('sin red');
       P.ultimo = P.ultimo || 3199; P.partos = P.partos || [];
@@ -1137,9 +1149,15 @@ function parBuscar() {
   if (!l.length) { s.textContent = 'No está en ' + yo.finca + '.'; return; }
   l.forEach(v => parBoton(v, s));
 }
+// Hembras hijas de toros de carne (Angus) se descartan y se manejan como machos (Mauricio 01/01/27):
+// si el último servicio de la madre fue con uno de estos toros, "Cruce de carne" sale marcado solo (se puede quitar).
+const TOROS_CARNE = ['ANGUS', 'SILVER', 'T14', 'PLATINUM(AN)'];
+function parToroCarne() { const t = String(parMadre && parMadre['TORO ULT SERVICIO'] || '').trim().toUpperCase(); return TOROS_CARNE.includes(t) ? t : ''; }
 function parPintarCrias() {
   const c = $('parCrias'); c.innerHTML = '';
+  const tc = parToroCarne(), mk = parMadre ? parMadre.NUMERO : '';
   parCrias.forEach((x, i) => {
+    if (x.sexo === 'H' && x.estado === 'VIVA' && x.carneDe !== mk) { x.carneDe = mk; x.carne = !!tc; if (tc) x.vende = false; }
     const box = el('div', 'parCria'); box.appendChild(el('div', 't', parN > 1 ? 'Cría ' + (i + 1) : 'Cría'));
     const op = (opts, campo) => { const d = el('div', 'parOp'); opts.forEach(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
       b.classList.toggle('sel', x[campo] === v); b.onclick = () => { x[campo] = x[campo] === v && campo === 'carne' ? false : v; parPintarCrias(); }; d.appendChild(b); }); box.appendChild(d); };
@@ -1152,7 +1170,8 @@ function parPintarCrias() {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Cruce de carne (Angus)'; b.classList.toggle('sel', !!x.carne);
       b.onclick = () => { x.carne = !x.carne; if (x.carne) x.vende = false; parPintarCrias(); }; d3.appendChild(b);
       const bv = document.createElement('button'); bv.type = 'button'; bv.textContent = 'Débil, se vende'; bv.classList.toggle('sel', !!x.vende);
-      bv.onclick = () => { x.vende = !x.vende; if (x.vende) x.carne = false; parPintarCrias(); }; d3.appendChild(bv); box.appendChild(d3); }
+      bv.onclick = () => { x.vende = !x.vende; if (x.vende) x.carne = false; parPintarCrias(); }; d3.appendChild(bv); box.appendChild(d3);
+      if (tc) box.appendChild(el('div', 'parNota', 'Último servicio de la madre con ' + tc + ' (carne): la hembra se maneja como macho. Si no es así, quite "Cruce de carne".')); }
     c.appendChild(box);
   });
 }
@@ -1171,7 +1190,7 @@ function pintarPar() {
   const ms = $('parMadreSel');
   ms.classList.toggle('oculto', !parMadre); $('parProxBox').classList.toggle('oculto', !!parMadre);
   if (parMadre) { ms.innerHTML = ''; ms.appendChild(el('div', 'num', parMadre.NUMERO));
-    ms.appendChild(el('div', '', [parMadre.GRUPO, parMadre['FECHA PROX PARTO'] ? 'parto esperado ' + parMadre['FECHA PROX PARTO'] : '', parMadre.PARTOS !== undefined && parMadre.PARTOS !== '' ? 'partos: ' + parMadre.PARTOS : ''].filter(Boolean).join(' · ')));
+    ms.appendChild(el('div', '', [parMadre.GRUPO, parMadre['FECHA PROX PARTO'] ? 'parto esperado ' + parMadre['FECHA PROX PARTO'] : '', parMadre.PARTOS !== undefined && parMadre.PARTOS !== '' ? 'partos: ' + parMadre.PARTOS : '', parMadre['TORO ULT SERVICIO'] ? 'toro: ' + parMadre['TORO ULT SERVICIO'] : ''].filter(Boolean).join(' · ')));
     const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Cambiar madre'; x.className = 'sec'; x.style.cssText = 'margin-top:6px;padding:6px 10px';
     x.onclick = () => { parMadre = null; pintarPar(); $('parNum').focus(); }; ms.appendChild(x);
   } else { const p = $('parProx'); p.innerHTML = ''; const l = parProximas(); l.forEach(v => parBoton(v, p)); if (!l.length) p.textContent = '—'; }
@@ -1181,7 +1200,7 @@ function pintarPar() {
   const lista = $('parLista'); lista.innerHTML = '';
   const loc = LS.get('parRes', []).filter(x => x.finca === yo.finca);
   const porId = {}; (srv.filas || []).filter(r => r.finca === yo.finca).forEach(r => { const k = r.id.split('#')[0]; (porId[k] = porId[k] || []).push(r); });
-  const items = Object.keys(porId).map(k => { const rs = porId[k]; return { id: k, fecha: rs[0].fecha, madre: rs[0].madre, numeros: rs.map(r => r.numero).filter(Boolean), linea: rs[0].linea, ih: rs[0].ih, env: true }; });
+  const items = Object.keys(porId).map(k => { const rs = porId[k]; return { id: k, fecha: rs[0].fecha, madre: rs[0].madre, numeros: rs.map(r => r.numero).filter(Boolean), linea: rs[0].linea, ih: rs[0].ih, env: true, rows: rs }; });
   loc.forEach(x => { if (!porId[x.id]) items.push(x); });
   items.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.creado || 0) - (a.creado || 0));
   $('parPend').textContent = pendN ? pendN + ' sin enviar' : '';
@@ -1193,11 +1212,55 @@ function pintarPar() {
     else if (!x.env) f.appendChild(el('div', 'pend', 'Pendiente de enviar (el número se da al enviar)'));
     else { if (x.numeros && x.numeros.length) f.appendChild(el('div', 'n', 'Ternera: ' + x.numeros.join(', ')));
       if (x.linea) { const l = el('div', ''); l.appendChild(el('span', 'parLinea', x.linea)); f.appendChild(l); }
-      if (x.ih) f.appendChild(el('div', '', 'InterHerd: ' + String(x.ih).toLowerCase())); }
+      if (x.ih) f.appendChild(el('div', '', 'InterHerd: ' + String(x.ih).toLowerCase()));
+      (x.rows || []).filter(r => r.numero && r.estado === 'VIVA').forEach(r => {
+        if (r.bajaTipo) { f.appendChild(el('div', 'parMuerta', r.bajaTipo === 'NORMAL' ? 'Baja ' + fmt(r.bajaFecha) + ': ' + r.numero
+            : r.numero + ' murió el ' + fmt(r.bajaFecha) + ' en el mismo periodo: nunca existió, número perdido'));
+          const l = el('div', ''); l.appendChild(el('span', 'parLinea', r.lineaBaja)); f.appendChild(l); }
+        else { const b = document.createElement('button'); b.type = 'button'; b.className = 'sec'; b.style.cssText = 'padding:4px 8px;margin-top:4px';
+          b.textContent = 'Murió o se vendió: ' + r.numero; b.onclick = () => parFormBaja(f, r, b); f.appendChild(b); }
+      }); }
     if (x.error) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Borrar del celular'; b.style.cssText = 'padding:4px 8px;margin-top:4px';
       b.onclick = () => { LS.set('parRes', LS.get('parRes', []).filter(r => r.id !== x.id)); pintarPar(); }; f.appendChild(b); }
     lista.appendChild(f);
   });
+}
+// Baja de ternera con número (Mauricio 01/01/27): si muere en el mismo periodo de cierre en que nació,
+// nunca existió (el parto pasa a mortinato y el número se pierde); si hubo cierre en medio, baja normal.
+function parMismoPeriodo(nac, muere) {
+  const ci = (LS.get('parSrv', {}).cierres || []);
+  return !ci.some(c => c >= nac && c < muere);
+}
+function parFormBaja(f, r, btn) {
+  btn.classList.add('oculto');
+  const box = el('div', 'parBaja'); let dest = 'ENT';
+  box.appendChild(el('div', '', 'Ternera ' + r.numero + ' (nació ' + fmt(r.fecha) + ', madre ' + r.madre + ')'));
+  const f1 = el('div', 'fila'); f1.appendChild(el('span', '', 'Fecha:'));
+  const fe = document.createElement('input'); fe.type = 'date'; fe.value = hoyISO(); fe.min = r.fecha; fe.max = hoyISO(); f1.appendChild(fe); box.appendChild(f1);
+  const f2 = el('div', 'fila');
+  const bE = document.createElement('button'); bE.type = 'button'; bE.textContent = 'Se enterró (ENT)';
+  const bV = document.createElement('button'); bV.type = 'button'; bV.textContent = 'Se vendió (VEN)';
+  f2.appendChild(bE); f2.appendChild(bV); box.appendChild(f2);
+  const ca = document.createElement('input'); ca.type = 'text'; ca.placeholder = 'Causa (ej. neumonía, cólico)'; ca.style.width = '100%'; box.appendChild(ca);
+  const av = el('div', 'aviso'); box.appendChild(av);
+  const f3 = el('div', 'fila');
+  const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Confirmar';
+  const no = document.createElement('button'); no.type = 'button'; no.className = 'sec'; no.textContent = 'Cancelar';
+  f3.appendChild(ok); f3.appendChild(no); box.appendChild(f3);
+  const pintar = () => { bE.classList.toggle('sel', dest === 'ENT'); bV.classList.toggle('sel', dest === 'VEN');
+    av.textContent = !fe.value ? '' : parMismoPeriodo(r.fecha, fe.value)
+      ? 'Nació y murió en el mismo periodo de cierre: para la empresa nunca existió. El parto queda como "Mortinato ' + dest + '" y el número ' + r.numero + ' se pierde (no se vuelve a usar).'
+      : 'Ya hubo cierre desde que nació: es una baja normal del ' + fmt(fe.value) + ' ("Muerte ternera ' + r.numero + ' … ' + dest + '").'; };
+  bE.onclick = () => { dest = 'ENT'; pintar(); }; bV.onclick = () => { dest = 'VEN'; pintar(); }; fe.onchange = pintar;
+  no.onclick = () => { box.remove(); btn.classList.remove('oculto'); };
+  ok.onclick = async () => {
+    if (!fe.value) return aviso('Ponga la fecha.');
+    ok.disabled = true; ok.textContent = 'Enviando…';
+    try { await llamar('bajaCria', yo.codigo, { id: r.id, fecha: fe.value, destino: dest, causa: ca.value });
+      bajarPar(); }
+    catch (e) { ok.disabled = false; ok.textContent = 'Confirmar'; av.textContent = 'NO SE GUARDÓ: ' + String(e && e.message || e) + (navigator.onLine ? '' : ' (sin señal: la baja necesita señal)'); av.style.color = '#b3261e'; }
+  };
+  pintar(); f.appendChild(box);
 }
 $('parNum').addEventListener('input', parBuscar);
 $('parTecl').addEventListener('click', () => { const i = $('parNum'), num = i.inputMode === 'numeric'; i.inputMode = num ? 'text' : 'numeric'; $('parTecl').textContent = num ? '123' : 'ABC'; i.blur(); setTimeout(() => i.focus(), 50); });
