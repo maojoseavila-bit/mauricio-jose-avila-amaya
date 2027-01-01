@@ -442,8 +442,9 @@ $('insem').addEventListener('change', () => {
   if ($('insem').value === OTRO_INS) { insTodos = true; llenarInsem(''); aviso('Elija el inseminador que vino a reemplazar'); }
 });
 // toros: primero los más usados en la finca (último servicio de cada vaca + servicios de la app), luego todos en orden alfabético
+const esNN = t => /^N\.?\s*N\.?$/.test(String(t || '').trim().toUpperCase());   // NN nunca sale como opción
 function torosFinca() {
-  const lista = yo.toros || [], cuenta = {};
+  const lista = (yo.toros || []).filter(t => !esNN(t)), cuenta = {};
   const suma = t => { t = String(t || '').trim().toUpperCase(); if (t && lista.includes(t)) cuenta[t] = (cuenta[t] || 0) + 1; };
   try { vacasFinca().forEach(v => suma(v['TORO ULT SERVICIO'])); } catch (e) {}
   ((LS.get('sf_' + yo.finca, null) || {}).lista || []).forEach(s => suma(s.toro));
@@ -453,7 +454,7 @@ function torosFinca() {
 function llenarToros() {
   if (!yo) return;
   const sel = $('toro'), antes = sel.value;
-  const top = torosFinca(), resto = [...(yo.toros || [])].filter(t => !top.includes(t)).sort((a, b) => a.localeCompare(b));
+  const top = torosFinca(), resto = [...(yo.toros || [])].filter(t => !top.includes(t) && !esNN(t)).sort((a, b) => a.localeCompare(b));
   sel.innerHTML = '';
   const opt = (v, t, dis) => { const o = document.createElement('option'); o.value = v; o.textContent = t || v; if (dis) o.disabled = true; sel.appendChild(o); };
   opt('', 'Seleccione…');
