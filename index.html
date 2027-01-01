@@ -1151,7 +1151,7 @@ function parBuscar() {
 }
 // Hembras hijas de toros de carne (Angus) se descartan y se manejan como machos (Mauricio 01/01/27):
 // si el último servicio de la madre fue con uno de estos toros, "Cruce de carne" sale marcado solo (se puede quitar).
-const TOROS_CARNE = ['ANGUS', 'FERTILITY', 'NEURA T14', 'PLATINUM(AN)', 'SILVER', 'T14'];   // raza AN en el Registro de toros de InterHerd (17/12/26)
+const TOROS_CARNE = ['ANGUS', 'FERTILITY', 'GYR', 'NEURA T14', 'PLATINUM(AN)', 'SILVER', 'T14'];   // raza AN y GY (Gir) en el Registro de toros de InterHerd (17/12/26)
 function parToroCarne() { const t = String(parMadre && parMadre['TORO ULT SERVICIO'] || '').trim().toUpperCase(); return TOROS_CARNE.includes(t) ? t : ''; }
 function parPintarCrias() {
   const c = $('parCrias'); c.innerHTML = '';
