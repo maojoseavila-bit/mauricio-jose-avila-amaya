@@ -110,17 +110,19 @@
   body.modoChq main { max-width:980px; }
   .cqG { margin-top:12px; }
   .cqG .tit { font-weight:bold; text-align:center; font-size:16px; padding:4px 0; }
-  .cqScroll { overflow-x:auto; -webkit-overflow-scrolling:touch; border:1px solid #777; }
-  .cqT { border-collapse:collapse; font-size:13px; table-layout:fixed; width:100%; min-width:700px; background:#fff; }
-  .cqT th { background:#d9d9d9; font-size:12px; padding:4px 3px; text-align:center; border:1px solid #888; line-height:1.15; }
-  .cqT td { border:1px solid #888; padding:4px 3px; vertical-align:top; word-break:break-word; background:#fff; }
-  .cqT td.hist { white-space:pre-line; font-size:12px; line-height:1.3; }
-  .cqT td.n { font-weight:bold; font-size:15px; }
-  .cqT th:first-child, .cqT td:first-child { position:sticky; left:0; z-index:1; box-shadow:2px 0 0 #888; }
-  .cqT td.r { font-weight:bold; color:#1f4e78; font-size:13px; }
+  .cqScroll { border:1px solid #777; }
+  .cqT { border-collapse:collapse; font-size:10.5px; table-layout:fixed; width:100%; background:#fff; }
+  .cqT th { background:#d9d9d9; font-size:8.5px; padding:2px 1px; text-align:center; border:1px solid #888; line-height:1.1; word-break:break-word; hyphens:auto; }
+  .cqT td { border:1px solid #888; padding:2px 2px; vertical-align:top; overflow-wrap:break-word; background:#fff; line-height:1.2; }
+  .cqT td.hist { white-space:pre-line; font-size:9px; line-height:1.2; overflow-wrap:anywhere; }
+  .cqT td.n { font-weight:bold; font-size:12px; }
+  .cqT td.r { font-weight:bold; color:#1f4e78; font-size:10.5px; }
   .cqT tr.hecha td { background:#e8f5e9; }
   .cqT tr.pendiente td { background:#fff8e1; }
   .cqT tbody tr { cursor:pointer; }
+  body.modoChq main { padding:6px 4px; }
+  body.modoChq #chequeo { padding:8px 6px; }
+  @media (min-width:600px) { .cqT { font-size:13px; } .cqT th { font-size:11px; } .cqT td.hist { font-size:12px; } .cqT td.n { font-size:15px; } .cqT td.r { font-size:13px; } }
   .cqG .tot { font-weight:bold; padding:4px 2px; font-size:14px; }
   #cqModal { position:fixed; inset:0; background:#0007; z-index:50; }
   #cqModal.oculto { display:none; }
@@ -256,7 +258,7 @@
       <div style="display:flex;flex-wrap:wrap;gap:0 10px"><div id="cqGrupos"></div>
       <div id="cqFiltro"><button type="button" data-f="TODAS" class="sel">Todas</button><button type="button" data-f="FALTAN">Faltan</button><button type="button" data-f="ANOTADAS">Anotadas</button></div></div>
     </div>
-    <div style="font-size:13px;color:#555;margin-top:6px">Toque la vaca para anotar. Corra la tabla a la derecha (o gire el celular) para ver todas las columnas. Verde = anotada; amarillo = sin enviar. <span id="cqPend" class="pend"></span></div>
+    <div style="font-size:13px;color:#555;margin-top:6px">Toque la vaca para anotar. Verde = anotada; amarillo = sin enviar. <span id="cqPend" class="pend"></span></div>
     <div id="cqListado"></div>
     <div id="cqModal" class="oculto"><div id="cqHoja">
       <div id="cqFicha" class="oculto"></div>
@@ -842,11 +844,11 @@ function pintarChq() {
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const pasa = (v, x) => cqMostrar(v) && (cqFiltro === 'TODAS' || (cqFiltro === 'FALTAN' ? !x : !!x));
   const fechaL = String(fl).replace(/\//g, ' ');
-  const COLS = [['Número', 62], ['P', 20], ['Días pp / edad', 40], ['Evento(s) programado(s)', 72], ['Calores y servicios', 86], ['Ult. leche kg', 38], ['Comentarios y eventos asociados', 270], ['Comentarios', 112]];
+  const COLS = [['Número', 14], ['P', 4], ['Días pp / edad', 7], ['Evento(s) programado(s)', 13], ['Calores y servicios', 11], ['Ult. leche kg', 6], ['Comentarios y eventos asociados', 27], ['Comentarios', 18]];
   const tabla = (titulo, filas, esFuera, pie) => {
     const g = el('div', 'cqG'); g.appendChild(el('div', 'tit', titulo));
     const sc = el('div', 'cqScroll'), t = el('table', 'cqT');
-    const cg = el('colgroup'); COLS.forEach(([, w]) => { const c = el('col'); c.style.width = w + 'px'; cg.appendChild(c); }); t.appendChild(cg);
+    const cg = el('colgroup'); COLS.forEach(([, w]) => { const c = el('col'); c.style.width = w + '%'; cg.appendChild(c); }); t.appendChild(cg);
     const th = el('thead'), hr = el('tr'); COLS.forEach(([h]) => hr.appendChild(el('th', null, h))); th.appendChild(hr); t.appendChild(th);
     const tb = el('tbody');
     filas.forEach(([v, x]) => {
