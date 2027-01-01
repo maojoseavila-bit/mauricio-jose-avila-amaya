@@ -15,15 +15,16 @@
  * control diario (igual en todas las fincas), anotados en la hoja CIERRES (col A = último día del periodo).
  *  - Si la ternera muere en el MISMO periodo en que nació: para la empresa nunca existió. El parto se
  *    reporta como mortinato (ENT o VEN) y el número se pierde (ya estaba en la orejera; no se vuelve a usar).
- *  - Aborto en la app = SOLO el que entra a ordeño (Mauricio 01/01/27): se cuenta como parto sin número, línea "Parto 219 ABO-38"
- *    (38 = días que le faltaban al parto); en InterHerd va PAR con cría muerta + ABO el mismo día con ese comentario.
+ *  - Abortos: TODOS se registran en la app (Mauricio 01/01/27; nada a mano). Se pregunta si entra a ordeño y los días que le
+ *    faltaban al parto. Entra a ordeño: cuenta como parto sin número, "Parto 219 ABO-38" (en InterHerd PAR + ABO el mismo día).
+ *    No entra: "Aborto 219 ABO-38 no entra a ordeño" (no suma en Partos). Los casos con cambio de grupo se consultan al subir.
  *  - Si muere después de un cierre: baja normal el día de la muerte ("Muerte ternera 3200 S7 Neumonia ENT").
  */
 const HOJA_PAR = 'PARTOS';
 const HOJA_CONSEC = 'CONSECUTIVO';
 const ENC_PAR = ['ID','REGISTRADO','FINCA','FECHA PARTO','MADRE','CRIA','SEXO','ESTADO','CARNE','MELLIZOS',
                  'NUMERO CRIA','LINEA CONTROL DIARIO','OBSERVACIONES','ESTADO INTERHERD','NOTA CARGA','REGISTRADO POR','ACTUALIZADO',
-                 'BAJA FECHA','BAJA DESTINO','BAJA CAUSA','BAJA TIPO','LINEA BAJA','BAJA REGISTRADA POR'];
+                 'BAJA FECHA','BAJA DESTINO','BAJA CAUSA','BAJA TIPO','LINEA BAJA','BAJA REGISTRADA POR','ABORTO ENTRA A ORDEÑO'];
 const HOJA_CIERRES = 'CIERRES';
 const FINCAS_CONSEC = ['BACHUE','CAMPO DAVID','EL BOLO','ESPLENDOR','LA AUSTRALIA','LA VIRGEN','LAS VEGAS','MATULA',
                        'MIÑA','PUNTA DE VEGA','SAN JUAN','SANTA TERESA','VERAGUAS','VILLA ROMANA'];
@@ -69,7 +70,7 @@ function obtenerPartos(codigo) {
       cria: r[5], sexo: r[6], estado: r[7], carne: r[8], mellizos: r[9], numero: String(r[10] || ''), linea: r[11],
       obs: r[12], ih: r[13],
       bajaFecha: r[17] instanceof Date ? Utilities.formatDate(r[17], 'America/Bogota', 'yyyy-MM-dd') : '',
-      bajaDestino: r[18] || '', bajaCausa: r[19] || '', bajaTipo: r[20] || '', lineaBaja: r[21] || '' }));
+      bajaDestino: r[18] || '', bajaCausa: r[19] || '', bajaTipo: r[20] || '', lineaBaja: r[21] || '', ordeno: r[23] || '' }));
   }
   const ci = cierres_();
   return { ultimo: ultimo, fincasConsec: FINCAS_CONSEC, filas: filas,
@@ -198,9 +199,12 @@ function registrarPartos(codigo, lista) {
           partes.push(txt);
           return [p.id + '#' + (i + 1), new Date(p.creado || Date.now()), p.finca, fecha, madre, i + 1,
                   c.sexo === 'M' ? 'MACHO' : 'HEMBRA', est, c.carne ? 'SI' : (c.vende && c.sexo !== 'M' ? 'DEBIL VEN' : ''), crias.length > 1 ? 'SI' : '',
-                  num, '', [est === 'ABORTO' && Number(c.faltan) > 0 ? 'ABORTO, FALTABAN ' + Math.round(Number(c.faltan)) + ' DIAS AL PARTO' : '', up_(p.obs)].filter(Boolean).join(' - '), 'PENDIENTE', '', a.operario, new Date(), '', '', '', '', '', ''];
+                  num, '', [est === 'ABORTO' && Number(c.faltan) > 0 ? 'ABORTO, FALTABAN ' + Math.round(Number(c.faltan)) + ' DIAS AL PARTO' : '', up_(p.obs)].filter(Boolean).join(' - '), 'PENDIENTE', '', a.operario, new Date(), '', '', '', '', '', '', ''];
         });
-        const linea = 'Parto ' + madre + ' ' + (freemartin ? 'gemelos H y M freemartin' : partes.join(', '));
+        const soloAborto = crias.every(c => c.estado === 'ABORTO'), ordeno = !soloAborto || crias.some(c => c.ordeno);
+        const linea = soloAborto && !ordeno ? 'Aborto ' + madre + ' ' + partes.join(', ') + ' no entra a ordeño'
+                    : 'Parto ' + madre + ' ' + (freemartin ? 'gemelos H y M freemartin' : partes.join(', '));
+        filasP.forEach(r => { r[23] = soloAborto ? (ordeno ? 'SI' : 'NO') : ''; });
         filasP.forEach(r => { r[11] = linea; nuevas.push(r); });
         res.push({ id: p.id, ok: true, numeros: numeros, linea: linea });
       } catch (err) {
