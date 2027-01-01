@@ -127,6 +127,21 @@
   #cqModal { position:fixed; inset:0; background:#0007; z-index:50; }
   #cqModal.oculto { display:none; }
   #cqHoja { position:absolute; left:0; right:0; bottom:0; max-height:90vh; overflow:auto; background:#fff; border-radius:14px 14px 0 0; padding:10px 12px calc(12px + env(safe-area-inset-bottom)); max-width:520px; margin:auto; }
+  /* ---- módulo PARTO ---- */
+  .parOp { display:flex; gap:6px; flex-wrap:wrap; }
+  .parOp button { flex:1 1 30%; padding:14px 4px; font-size:17px; font-weight:bold; border:2px solid #888; border-radius:8px; background:#fff; }
+  .parOp button.sel { background:#1f4e78; border-color:#1f4e78; color:#fff; }
+  .parCria { border:2px solid #bbb; border-radius:10px; padding:8px; margin-top:8px; }
+  .parCria .t { font-weight:bold; margin-bottom:4px; }
+  #parMadreSel { margin-top:8px; border:3px solid #1f4e78; border-radius:10px; padding:10px; font-size:18px; }
+  #parMadreSel .num { font-size:30px; font-weight:bold; }
+  #parProx button { flex:0 0 auto; padding:8px 10px; font-size:16px; }
+  #parUlt { font-size:15px; margin-top:6px; color:#1f4e78; font-weight:bold; }
+  .parFila { border-bottom:1px solid #ddd; padding:6px 0; font-size:15px; }
+  .parFila .n { font-weight:bold; font-size:18px; color:#1b5e20; }
+  .parFila .err { color:#b3261e; font-weight:bold; }
+  .parFila .pend { color:#e65100; font-weight:bold; }
+  .parLinea { font-family:monospace; background:#f3f3f3; padding:2px 4px; border-radius:4px; }
   /* ---- PROTOCOLO POST CHEQUEO (guía, plegada por defecto) ---- */
   #proto { padding:0; overflow:hidden; border-left:6px solid #1f4e78; }
   #protoCab { width:100%; display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff; border:0; padding:12px 14px; font-size:17px; text-align:left; color:#111; }
@@ -198,7 +213,7 @@
       <button type="button" id="salir" style="border:1px solid #ccc;background:#fff;border-radius:8px;padding:6px 10px">Salir</button>
     </div>
     <select id="fincaSel" class="oculto" style="margin-top:8px"></select>
-    <div id="modoBox" class="oculto"><button type="button" data-m="SER" class="sel">SERVICIOS</button><button type="button" data-m="CHQ">CHEQUEO</button></div>
+    <div id="modoBox" class="oculto"><button type="button" data-m="SER" class="sel">SERVICIOS</button><button type="button" data-m="CHQ">CHEQUEO</button><button type="button" data-m="PAR">PARTO</button></div>
   </section>
 
   <section class="tarjeta oculto" id="proto">
@@ -277,6 +292,36 @@
     </div></div>
   </section>
 
+  <!-- MÓDULO PARTO (solo para quien tenga permiso en ACCESOS col I) -->
+  <section class="tarjeta oculto" id="parto">
+    <div style="font-weight:bold;font-size:20px">PARTO <span id="parFinca"></span></div>
+    <div id="parUlt"></div>
+    <div id="parForm">
+      <label>Fecha del parto</label><input type="date" id="parFecha">
+      <label>Madre (escriba el número)</label>
+      <div style="display:flex;gap:8px"><input id="parNum" autocomplete="off" inputmode="numeric" placeholder="EJ. 1180" style="flex:1">
+        <button type="button" id="parTecl" style="flex:0 0 auto;font-size:18px;font-weight:bold;padding:0 14px;border:2px solid #888;border-radius:8px;background:#fff">ABC</button></div>
+      <div id="parSug" class="opciones" style="margin-top:6px"></div>
+      <div id="parProxBox"><div style="font-size:14px;color:#333;margin-top:6px">Próximas a parir (toque una):</div><div id="parProx" class="opciones" style="margin-top:4px"></div></div>
+      <div id="parMadreSel" class="oculto"></div>
+      <label>Crías</label>
+      <div class="parOp" id="parCant"><button type="button" data-n="1" class="sel">Una</button><button type="button" data-n="2">Mellizos</button></div>
+      <div id="parCrias"></div>
+      <label>Observaciones (opcional)</label>
+      <textarea id="parObs" rows="2"></textarea>
+      <button class="grande" id="parRevisar">Revisar y guardar</button>
+    </div>
+    <div id="parConf" class="oculto">
+      <div style="font-weight:bold;margin:8px 0">¿Está bien?</div>
+      <div class="resumen" id="parResumen"></div>
+      <button class="grande" id="parGuardar">Sí, guardar</button>
+      <button class="grande sec" id="parCorregir">Corregir</button>
+    </div>
+    <div style="font-weight:bold;margin-top:16px">Partos de la finca <span id="parPend" class="pend"></span></div>
+    <div style="font-size:12px;color:#777">El número de la ternera lo da el servidor al enviar; sin señal queda pendiente.</div>
+    <div id="parLista"></div>
+  </section>
+
   <!-- Servicios de la finca (todos los que se registraron, de cualquier persona) -->
   <section class="tarjeta oculto" id="servFinca">
     <div style="display:flex;justify-content:space-between;align-items:center">
@@ -328,6 +373,17 @@ function pruebaLocal(fn, args) {
     if (fn === 'obtenerChequeo') return a.chequeo ? res(P.chequeo || { c: [], r: [] }) : rej(new Error('SIN PERMISO DE CHEQUEO'));
     if (fn === 'guardarChequeo') { P.chq = (P.chq || []).concat(args[1]); return navigator.onLine ? res(args[1].map(x => ({ id: x.id, v: x.v }))) : rej('sin red'); }
     if (fn === 'guardarServicios') return navigator.onLine ? res(args[1].map(s => s.id)) : rej('sin red');
+    if (fn === 'obtenerPartos') return a.parto ? res({ ultimo: P.ultimo || 3199, fincasConsec: P.fincasConsec || [], filas: P.partos || [] }) : rej(new Error('SIN PERMISO DE PARTO'));
+    if (fn === 'registrarPartos') {
+      if (!navigator.onLine) return rej('sin red');
+      P.ultimo = P.ultimo || 3199; P.partos = P.partos || [];
+      return res(args[1].map(p => { const ya = P.partos.filter(r => r.id.split('#')[0] === p.id); if (ya.length) return { id: p.id, ok: true, numeros: ya.map(r => r.numero).filter(Boolean), linea: ya[0].linea };
+        const fm = p.crias.length > 1 && p.crias.some(c => c.sexo === 'M') && p.crias.some(c => c.sexo === 'H'); const nums = [], partes = [];
+        const filas = p.crias.map((c, i) => { let n = '', t; if (c.estado !== 'VIVA') t = c.estado === 'ABORTO' ? 'Aborto' : 'Mortinato'; else if (c.sexo === 'M') t = 'Macho'; else if (c.carne) t = 'H-Angus'; else if (fm) t = 'H freemartin'; else { P.ultimo++; n = P.ultimo + ' S' + (Number(p.fecha.slice(0, 4)) - 2020); nums.push(n); t = 'H(' + n + ')'; } partes.push(t);
+          return { id: p.id + '#' + (i + 1), finca: p.finca, fecha: p.fecha, madre: p.madre, cria: i + 1, sexo: c.sexo === 'M' ? 'MACHO' : 'HEMBRA', estado: c.estado, carne: c.carne ? 'SI' : '', numero: n, ih: 'PENDIENTE' }; });
+        const linea = 'Parto ' + p.madre + ' ' + (fm ? 'gemelos H y M freemartin' : partes.join(', ')); filas.forEach(f => { f.linea = linea; P.partos.push(f); });
+        return { id: p.id, ok: true, numeros: nums, linea }; }));
+    }
   });
 }
 let yo = LS.get('yo', null);   // {codigo, operario, finca, toros}
@@ -415,21 +471,24 @@ async function entrar(codigo) {
     if (yo && yo.codigo !== codigo) { localStorage.removeItem('vacas'); _vacasMem = null; }
     const antes = yo && yo.finca;
     const chqAntes = !!(yo && yo.codigo === codigo && yo.chequeo);
-    yo = Object.assign({ codigo, finca: antes, chequeo: chqAntes }, r); LS.set('yo', yo);
+    const parAntes = !!(yo && yo.codigo === codigo && yo.parto);
+    yo = Object.assign({ codigo, finca: antes, chequeo: chqAntes, parto: parAntes }, r); LS.set('yo', yo);
     mostrarSesion(); bajarVacas(); enviar(); verFinca();
     bajarChq();   // el módulo CHEQUEO aparece solo si el servidor entrega el listado a este código
+    bajarPar();   // igual el módulo PARTO
   } catch (e) {
     if (String(e && e.message || e).includes('CODIGO')) { yo = null; localStorage.removeItem('yo'); mostrarSesion(); aviso('Código no válido'); }
     else if (yo) { mostrarSesion(); }   // sin señal: sigue con la sesión guardada
     else aviso('Sin señal. Intente de nuevo.');
   }
 }
-$('fincaSel').addEventListener('change', () => { if (typeof cqFechaMano !== 'undefined') cqFechaMano = false; yo.finca = $('fincaSel').value; LS.set('yo', yo); insTodos = false; llenarInsem(); llenarToros(); buscar(); pintarFinca(); verFinca(); $('cqNum').value = ''; cqBuscar(); pintarChq(); pintarProto(); });
+$('fincaSel').addEventListener('change', () => { if (typeof cqFechaMano !== 'undefined') cqFechaMano = false; yo.finca = $('fincaSel').value; LS.set('yo', yo); insTodos = false; llenarInsem(); llenarToros(); buscar(); pintarFinca(); verFinca(); $('cqNum').value = ''; cqBuscar(); pintarChq(); pintarProto(); if (typeof parLimpiar === 'function') parLimpiar(); });
 $('btnEntrar').addEventListener('click', () => entrar($('codigo').value));
 $('salir').addEventListener('click', () => {
   if (LS.get('hist', []).some(h => !h.enviado)) return aviso('Hay servicios sin enviar. Espere señal antes de salir.');
   if (LS.get('chqRes', []).some(x => x.v !== x.env)) return aviso('Hay chequeos sin enviar. Espere señal antes de salir.');
-  yo = null; _vacasMem = null; ['yo','vacas','hist','chqLista','chqRes','modo'].forEach(k => localStorage.removeItem(k)); Object.keys(localStorage).filter(k => k.startsWith('sf_')).forEach(k => localStorage.removeItem(k)); mostrarSesion();
+  if (LS.get('parRes', []).some(x => !x.env)) return aviso('Hay partos sin enviar. Espere señal antes de salir.');
+  yo = null; _vacasMem = null; ['yo','vacas','hist','chqLista','chqRes','modo','parRes','parSrv'].forEach(k => localStorage.removeItem(k)); Object.keys(localStorage).filter(k => k.startsWith('sf_')).forEach(k => localStorage.removeItem(k)); mostrarSesion();
 });
 
 function hoyISO() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
@@ -783,21 +842,26 @@ let modo = LS.get('modo', 'SER');
 let cqSel = null, cqRes = '', cqTrat = [], cqEnviando = false, cqForzar = false;
 
 function aplicarModo() {
-  const puede = !!(yo && yo.chequeo);
-  const m = puede ? modo : 'SER';
-  $('modoBox').classList.toggle('oculto', !puede);
-  [...$('modoBox').children].forEach(b => b.classList.toggle('sel', b.dataset.m === m));
-  const chq = !!yo && m === 'CHQ';
+  const pc = !!(yo && yo.chequeo), pp = !!(yo && yo.parto);
+  const m = (modo === 'CHQ' && pc) || (modo === 'PAR' && pp) ? modo : 'SER';
+  $('modoBox').classList.toggle('oculto', !(pc || pp));
+  [...$('modoBox').children].forEach(b => { b.classList.toggle('sel', b.dataset.m === m);
+    b.classList.toggle('oculto', (b.dataset.m === 'CHQ' && !pc) || (b.dataset.m === 'PAR' && !pp)); });
+  const chq = !!yo && m === 'CHQ', par = !!yo && m === 'PAR';
   $('chequeo').classList.toggle('oculto', !chq);
+  $('parto').classList.toggle('oculto', !par);
   document.body.classList.toggle('modoChq', chq);   // en CHEQUEO la planilla usa todo el ancho (celular de lado)
-  if (yo) ['formulario', 'servFinca', 'histSec'].forEach(id => $(id).classList.toggle('oculto', chq));
-  if (chq) { $('confirmar').classList.add('oculto'); pintarChq(); }
+  if (yo) ['formulario', 'servFinca', 'histSec'].forEach(id => $(id).classList.toggle('oculto', chq || par));
+  if (chq || par) $('confirmar').classList.add('oculto');
+  if (chq) pintarChq();
+  if (par) pintarPar();
   if (typeof pintarProto === 'function') pintarProto();
 }
 $('modoBox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   modo = b.dataset.m; LS.set('modo', modo); aplicarModo();
   if (modo === 'CHQ') { bajarChq(); enviarChq(); }
+  if (modo === 'PAR') { bajarPar(); enviarPar(); }
 });
 
 function cqLista() {          // filas del listado de la finca elegida, como objetos
@@ -1029,6 +1093,158 @@ async function enviarChq() {
   finally { cqEnviando = false; pintarChq(); }
 }
 
+// ---------- MÓDULO PARTO (solo si el servidor entrega obtenerPartos a este código; ACCESOS col I) ----------
+// El consecutivo de la ternera lo da el SERVIDOR con bloqueo (uno solo para la regional); el celular nunca lo inventa.
+// LS 'parRes' = partos anotados en este celular [{id, finca, fecha, madre, crias[{sexo, estado, carne}], obs, creado, env, numeros, linea, error}]
+// LS 'parSrv' = lo que devolvió obtenerPartos {ultimo, fincasConsec, filas}
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+let parMadre = null, parN = 1, parCrias = [{ sexo: '', estado: 'VIVA', carne: false }], parEnviando = false;
+function bajarPar() {
+  if (!yo) return;
+  llamar('obtenerPartos', yo.codigo).then(d => {
+    LS.set('parSrv', d || {});
+    if (!yo.parto) { yo.parto = true; LS.set('yo', yo); aplicarModo(); }
+    pintarPar(); enviarPar();
+  }).catch(e => { const m = String(e && e.message || e);
+    if (m.includes('PERMISO') || m.includes('FUNCION NO VALIDA')) { if (yo.parto) { yo.parto = false; LS.set('yo', yo); aplicarModo(); } } });
+}
+function parLimpiar() {
+  parMadre = null; parN = 1; parCrias = [{ sexo: '', estado: 'VIVA', carne: false }];
+  $('parNum').value = ''; $('parSug').innerHTML = ''; $('parObs').value = '';
+  $('parConf').classList.add('oculto'); $('parForm').classList.remove('oculto');
+  pintarPar();
+}
+function parProximas() {    // vacas de la finca con parto esperado cerca de la fecha (de -40 a +25 días)
+  const f = fiso($('parFecha').value) || new Date();
+  return vacasFinca().map(v => ({ v, d: fdmy(v['FECHA PROX PARTO']) })).filter(x => x.d && (x.d - f) / 864e5 > -40 && (x.d - f) / 864e5 < 25)
+    .sort((a, b) => Math.abs(a.d - f) - Math.abs(b.d - f)).slice(0, 12).map(x => x.v);
+}
+function parBoton(v, cont) {
+  const b = document.createElement('button'); b.type = 'button';
+  b.textContent = v.NUMERO + (v['FECHA PROX PARTO'] ? ' · ' + v['FECHA PROX PARTO'].slice(0, 5) : '');
+  b.onclick = () => { parMadre = v; $('parNum').value = ''; $('parSug').innerHTML = ''; pintarPar(); };
+  cont.appendChild(b);
+}
+function parBuscar() {
+  const q = $('parNum').value.trim(), s = $('parSug'); s.innerHTML = '';
+  if (!q) return;
+  const vs = vacasFinca(), qn = norm(q), qb = qn.replace(/^0+/, '');
+  const ex = vs.filter(v => norm(v.NUMERO) === qn || base(v.NUMERO) === qb);
+  const otras = vs.filter(v => !ex.includes(v) && (base(v.NUMERO).startsWith(qb) || norm(v.NUMERO).includes(qn)));
+  const l = ex.concat(otras).slice(0, 10);
+  if (l.length === 1 && ex.length === 1) { parMadre = l[0]; $('parNum').value = ''; pintarPar(); return; }
+  if (!l.length) { s.textContent = 'No está en ' + yo.finca + '.'; return; }
+  l.forEach(v => parBoton(v, s));
+}
+function parPintarCrias() {
+  const c = $('parCrias'); c.innerHTML = '';
+  parCrias.forEach((x, i) => {
+    const box = el('div', 'parCria'); box.appendChild(el('div', 't', parN > 1 ? 'Cría ' + (i + 1) : 'Cría'));
+    const op = (opts, campo) => { const d = el('div', 'parOp'); opts.forEach(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+      b.classList.toggle('sel', x[campo] === v); b.onclick = () => { x[campo] = x[campo] === v && campo === 'carne' ? false : v; parPintarCrias(); }; d.appendChild(b); }); box.appendChild(d); };
+    op([['H', 'HEMBRA'], ['M', 'MACHO']], 'sexo');
+    const d2 = el('div', 'parOp'); d2.style.marginTop = '6px';
+    [['VIVA', 'Viva'], ['MORTINATO', 'Mortinato'], ['ABORTO', 'Aborto']].forEach(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+      b.classList.toggle('sel', x.estado === v); b.onclick = () => { x.estado = v; parPintarCrias(); }; d2.appendChild(b); });
+    box.appendChild(d2);
+    if (x.sexo === 'H' && x.estado === 'VIVA') { const d3 = el('div', 'parOp'); d3.style.marginTop = '6px';
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Cruce de carne (Angus)'; b.classList.toggle('sel', !!x.carne);
+      b.onclick = () => { x.carne = !x.carne; parPintarCrias(); }; d3.appendChild(b); box.appendChild(d3); }
+    c.appendChild(box);
+  });
+}
+function parReglaTxt(crias, consec) {   // lo mismo que decide el servidor, para mostrarlo antes de guardar
+  const fm = crias.length > 1 && crias.some(c => c.sexo === 'M') && crias.some(c => c.sexo === 'H');
+  return crias.map(c => c.estado === 'ABORTO' ? 'Aborto (sin número)' : c.estado === 'MORTINATO' ? 'Mortinato (sin número)' : c.sexo === 'M' ? 'Macho (sin número, sale)'
+    : c.carne ? 'H-Angus (sin número, sale)' : fm ? 'Hembra freemartin (sin número, sale)' : consec ? 'Hembra: RECIBE CONSECUTIVO' : 'Hembra (esta finca aún no tiene consecutivo)');
+}
+function pintarPar() {
+  if (!yo || !yo.parto || modo !== 'PAR') return;
+  const srv = LS.get('parSrv', {}), consec = (srv.fincasConsec || []).includes(yo.finca);
+  $('parFinca').textContent = yo.finca;
+  const pendN = LS.get('parRes', []).filter(x => !x.env).length;
+  $('parUlt').textContent = consec ? ('Último consecutivo de la regional: ' + (srv.ultimo || '—') + ' · el siguiente es ' + (srv.ultimo ? (srv.ultimo + 1) + ' S' + ((fiso($('parFecha').value) || new Date()).getFullYear() - 2020) : '—'))
+    : 'Esta finca aún no tiene consecutivo de terneras.';
+  const ms = $('parMadreSel');
+  ms.classList.toggle('oculto', !parMadre); $('parProxBox').classList.toggle('oculto', !!parMadre);
+  if (parMadre) { ms.innerHTML = ''; ms.appendChild(el('div', 'num', parMadre.NUMERO));
+    ms.appendChild(el('div', '', [parMadre.GRUPO, parMadre['FECHA PROX PARTO'] ? 'parto esperado ' + parMadre['FECHA PROX PARTO'] : '', parMadre.PARTOS !== undefined && parMadre.PARTOS !== '' ? 'partos: ' + parMadre.PARTOS : ''].filter(Boolean).join(' · ')));
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Cambiar madre'; x.className = 'sec'; x.style.cssText = 'margin-top:6px;padding:6px 10px';
+    x.onclick = () => { parMadre = null; pintarPar(); $('parNum').focus(); }; ms.appendChild(x);
+  } else { const p = $('parProx'); p.innerHTML = ''; const l = parProximas(); l.forEach(v => parBoton(v, p)); if (!l.length) p.textContent = '—'; }
+  [...$('parCant').children].forEach(b => b.classList.toggle('sel', Number(b.dataset.n) === parN));
+  parPintarCrias();
+  // lista: lo del servidor + lo de este celular que no ha subido
+  const lista = $('parLista'); lista.innerHTML = '';
+  const loc = LS.get('parRes', []).filter(x => x.finca === yo.finca);
+  const porId = {}; (srv.filas || []).filter(r => r.finca === yo.finca).forEach(r => { const k = r.id.split('#')[0]; (porId[k] = porId[k] || []).push(r); });
+  const items = Object.keys(porId).map(k => { const rs = porId[k]; return { id: k, fecha: rs[0].fecha, madre: rs[0].madre, numeros: rs.map(r => r.numero).filter(Boolean), linea: rs[0].linea, ih: rs[0].ih, env: true }; });
+  loc.forEach(x => { if (!porId[x.id]) items.push(x); });
+  items.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || (b.creado || 0) - (a.creado || 0));
+  $('parPend').textContent = pendN ? pendN + ' sin enviar' : '';
+  if (!items.length) lista.appendChild(el('div', 'parFila', 'Sin partos registrados.'));
+  items.slice(0, 60).forEach(x => {
+    const f = el('div', 'parFila');
+    f.appendChild(el('div', '', fmt(x.fecha) + ' · madre ' + x.madre));
+    if (x.error) f.appendChild(el('div', 'err', 'NO SE GUARDÓ: ' + x.error));
+    else if (!x.env) f.appendChild(el('div', 'pend', 'Pendiente de enviar (el número se da al enviar)'));
+    else { if (x.numeros && x.numeros.length) f.appendChild(el('div', 'n', 'Ternera: ' + x.numeros.join(', ')));
+      if (x.linea) { const l = el('div', ''); l.appendChild(el('span', 'parLinea', x.linea)); f.appendChild(l); }
+      if (x.ih) f.appendChild(el('div', '', 'InterHerd: ' + String(x.ih).toLowerCase())); }
+    if (x.error) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Borrar del celular'; b.style.cssText = 'padding:4px 8px;margin-top:4px';
+      b.onclick = () => { LS.set('parRes', LS.get('parRes', []).filter(r => r.id !== x.id)); pintarPar(); }; f.appendChild(b); }
+    lista.appendChild(f);
+  });
+}
+$('parNum').addEventListener('input', parBuscar);
+$('parTecl').addEventListener('click', () => { const i = $('parNum'), num = i.inputMode === 'numeric'; i.inputMode = num ? 'text' : 'numeric'; $('parTecl').textContent = num ? '123' : 'ABC'; i.blur(); setTimeout(() => i.focus(), 50); });
+$('parFecha').addEventListener('change', pintarPar);
+$('parCant').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; parN = Number(b.dataset.n);
+  while (parCrias.length < parN) parCrias.push({ sexo: '', estado: 'VIVA', carne: false }); parCrias = parCrias.slice(0, parN); pintarPar(); });
+$('parRevisar').addEventListener('click', () => {
+  const fecha = $('parFecha').value;
+  if (!fecha) return aviso('Falta la fecha del parto.');
+  if (fecha > hoyISO()) return aviso('La fecha no puede ser futura.');
+  if (!parMadre) return aviso('Escoja la madre.');
+  if (parCrias.some(c => !c.sexo)) return aviso('Toque HEMBRA o MACHO en cada cría.');
+  const srv = LS.get('parSrv', {}), consec = (srv.fincasConsec || []).includes(yo.finca);
+  const reglas = parReglaTxt(parCrias, consec);
+  const r = $('parResumen'); r.innerHTML = '';
+  [['Finca', yo.finca], ['Fecha', fmt(fecha)], ['Madre', parMadre.NUMERO]].concat(reglas.map((t, i) => [parN > 1 ? 'Cría ' + (i + 1) : 'Cría', t]))
+    .concat($('parObs').value.trim() ? [['Obs.', $('parObs').value.trim().toUpperCase()]] : [])
+    .forEach(([k, v]) => { const d = el('div', ''); d.appendChild(el('b', '', k + ': ')); d.appendChild(document.createTextNode(v)); r.appendChild(d); });
+  const ya = LS.get('parRes', []).concat((srv.filas || [])).find(x => x.finca === yo.finca && norm(x.madre) === norm(parMadre.NUMERO) && Math.abs(fiso(x.fecha) - fiso(fecha)) / 864e5 < 200 && !x.error);
+  if (ya) { const d = el('div', 'err', '⚠ Esta vaca ya tiene un parto anotado el ' + fmt(ya.fecha) + '.'); d.style.color = '#b3261e'; r.appendChild(d); }
+  $('parForm').classList.add('oculto'); $('parConf').classList.remove('oculto');
+});
+$('parCorregir').addEventListener('click', () => { $('parConf').classList.add('oculto'); $('parForm').classList.remove('oculto'); });
+$('parGuardar').addEventListener('click', () => {
+  const todo = LS.get('parRes', []);
+  todo.unshift({ id: 'P' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), finca: yo.finca, fecha: $('parFecha').value,
+    madre: parMadre.NUMERO, crias: parCrias.map(c => ({ sexo: c.sexo, estado: c.estado, carne: !!c.carne })), obs: $('parObs').value.trim().toUpperCase(),
+    creado: Date.now(), env: false });
+  LS.set('parRes', todo.slice(0, 500));
+  aviso('Parto de la ' + parMadre.NUMERO + ' guardado ✔');
+  parLimpiar(); enviarPar();
+});
+async function enviarPar() {
+  if (parEnviando || !yo || !yo.parto) return;
+  const pend = LS.get('parRes', []).filter(x => !x.env && !x.error);
+  if (!pend.length) return;
+  parEnviando = true;
+  try {
+    const res = await llamar('registrarPartos', yo.codigo, pend.map(x => ({ id: x.id, finca: x.finca, fecha: x.fecha, madre: x.madre, crias: x.crias, obs: x.obs, creado: x.creado })));
+    const todo = LS.get('parRes', []);
+    res.forEach(o => { const x = todo.find(r => r.id === o.id); if (!x) return;
+      if (o.ok) { x.env = true; x.numeros = o.numeros; x.linea = o.linea; delete x.error; } else x.error = o.error; });
+    LS.set('parRes', todo);
+    const nums = res.filter(o => o.ok && o.numeros && o.numeros.length).map(o => o.numeros.join(', '));
+    if (nums.length) aviso('Ternera: ' + nums.join(' · '));
+    bajarPar();
+  } catch (e) { /* sin señal: queda en el celular y se reintenta */ }
+  finally { parEnviando = false; pintarPar(); }
+}
+
 
 // ---------- PROTOCOLO POST CHEQUEO (guía: qué vacas y qué fechas; se chulean solas al servirlas) ----------
 // Sale de la base VACAS (TRATAMIENTO POST CHEQUEO del último chequeo de la finca). Sin cambios en el servidor.
@@ -1097,7 +1313,7 @@ function protoDatos() {
 }
 function pintarProto() {
   const sec = $('proto');
-  const ver = !!yo && !(yo.chequeo && modo === 'CHQ');
+  const ver = !!yo && !(yo.chequeo && modo === 'CHQ') && !(yo.parto && modo === 'PAR');
   const D = ver ? protoDatos() : null;
   sec.classList.toggle('oculto', !D);
   if (!D) return;
@@ -1171,7 +1387,7 @@ function pintarProto() {
 $('protoCab').addEventListener('click', () => { LS.set('protoAbierto', !LS.get('protoAbierto', false)); pintarProto(); });
 
 // ---------- inicio ----------
-$('fecha').value = hoyISO(); $('cqFecha').value = hoyISO();
+$('fecha').value = hoyISO(); $('cqFecha').value = hoyISO(); $('parFecha').value = hoyISO();
 mostrarSesion(); pintar(); estadoRed();
 // Enlace personal: ...?k=CODIGO
 function codigoDelEnlace(cb) { cb(new URLSearchParams(location.search).get('k')); }
