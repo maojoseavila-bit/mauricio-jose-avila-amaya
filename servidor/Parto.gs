@@ -10,11 +10,19 @@
  *  - Reciben número: hembras de leche vivas, también las dos de unas mellizas hembra.
  *  - No reciben: machos, mortinatos, abortos, hembras de carne (H-Angus), freemartin (mellizos H y M)
  *    y la hembra débil que se vende (H-débil VEN).
+ *
+ * Bajas de terneras (Mauricio 01/01/27): los periodos de cierre son la línea gruesa de Observaciones del
+ * control diario (igual en todas las fincas), anotados en la hoja CIERRES (col A = último día del periodo).
+ *  - Si la ternera muere en el MISMO periodo en que nació: para la empresa nunca existió. El parto se
+ *    reporta como mortinato (ENT o VEN) y el número se pierde (ya estaba en la orejera; no se vuelve a usar).
+ *  - Si muere después de un cierre: baja normal el día de la muerte ("Muerte ternera 3200 S7 Neumonia ENT").
  */
 const HOJA_PAR = 'PARTOS';
 const HOJA_CONSEC = 'CONSECUTIVO';
 const ENC_PAR = ['ID','REGISTRADO','FINCA','FECHA PARTO','MADRE','CRIA','SEXO','ESTADO','CARNE','MELLIZOS',
-                 'NUMERO CRIA','LINEA CONTROL DIARIO','OBSERVACIONES','ESTADO INTERHERD','NOTA CARGA','REGISTRADO POR','ACTUALIZADO'];
+                 'NUMERO CRIA','LINEA CONTROL DIARIO','OBSERVACIONES','ESTADO INTERHERD','NOTA CARGA','REGISTRADO POR','ACTUALIZADO',
+                 'BAJA FECHA','BAJA DESTINO','BAJA CAUSA','BAJA TIPO','LINEA BAJA','BAJA REGISTRADA POR'];
+const HOJA_CIERRES = 'CIERRES';
 const FINCAS_CONSEC = ['BACHUE','CAMPO DAVID','EL BOLO','ESPLENDOR','LA AUSTRALIA','LA VIRGEN','LAS VEGAS','MATULA',
                        'MIÑA','PUNTA DE VEGA','SAN JUAN','SANTA TERESA','VERAGUAS','VILLA ROMANA'];
 
@@ -38,6 +46,8 @@ function hojaPartos_() {
     sh.setFrozenRows(1);
     sh.getRange('E:E').setNumberFormat('@'); sh.getRange('K:K').setNumberFormat('@');
   }
+  if (sh.getLastColumn() < ENC_PAR.length)   // hoja creada antes de las columnas de baja
+    sh.getRange(1,1,1,ENC_PAR.length).setValues([ENC_PAR]).setFontWeight('bold').setBackground('#d9d9d9');
   return sh;
 }
 
@@ -55,9 +65,76 @@ function obtenerPartos(codigo) {
     filas = d.filter(r => a.fincas.includes(r[2]) && r[3] instanceof Date && r[3] >= lim).map(r => ({
       id: String(r[0]), finca: r[2], fecha: Utilities.formatDate(r[3], 'America/Bogota', 'yyyy-MM-dd'), madre: String(r[4]),
       cria: r[5], sexo: r[6], estado: r[7], carne: r[8], mellizos: r[9], numero: String(r[10] || ''), linea: r[11],
-      obs: r[12], ih: r[13] }));
+      obs: r[12], ih: r[13],
+      bajaFecha: r[17] instanceof Date ? Utilities.formatDate(r[17], 'America/Bogota', 'yyyy-MM-dd') : '',
+      bajaDestino: r[18] || '', bajaCausa: r[19] || '', bajaTipo: r[20] || '', lineaBaja: r[21] || '' }));
   }
-  return { ultimo: ultimo, fincasConsec: FINCAS_CONSEC, filas: filas };
+  const ci = cierres_();
+  return { ultimo: ultimo, fincasConsec: FINCAS_CONSEC, filas: filas,
+           cierres: ci.map(c => Utilities.formatDate(c, 'America/Bogota', 'yyyy-MM-dd')) };
+}
+
+/** Fechas de cierre (último día de cada periodo), de menor a mayor. */
+function cierres_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(HOJA_CIERRES);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2,1,sh.getLastRow()-1,1).getValues().map(r => r[0]).filter(d => d instanceof Date)
+           .map(d => new Date(d.getFullYear(), d.getMonth(), d.getDate())).sort((a, b) => a - b);
+}
+
+/**
+ * Baja de una ternera con número registrada en la app.
+ * b = {id: 'idParto#n', fecha: 'yyyy-mm-dd', destino: 'ENT'|'VEN', causa}
+ * Mismo periodo (ningún cierre entre el nacimiento y la muerte) = nunca existió: el parto pasa a
+ * "Mortinato ENT/VEN" y el número queda perdido. Si hubo cierre en medio = baja normal.
+ * Devuelve {ok, tipo: 'PERIODO'|'NORMAL', linea, lineaBaja}.
+ */
+function bajaCria(codigo, b) {
+  const a = accesoParto_(codigo);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sh = hojaPartos_();
+    const n = sh.getLastRow();
+    if (n < 2) throw new Error('NO HAY PARTOS');
+    const d = sh.getRange(2,1,n-1,ENC_PAR.length).getValues();
+    const i = d.findIndex(r => String(r[0]) === String(b && b.id));
+    if (i < 0) throw new Error('NO ENCONTRÉ ESA TERNERA');
+    const r = d[i];
+    if (!a.fincas.includes(r[2])) throw new Error('FINCA NO PERMITIDA');
+    const num = String(r[10] || '');
+    if (!num || r[7] !== 'VIVA') throw new Error('SOLO PARA TERNERAS VIVAS CON NÚMERO');
+    if (r[17] instanceof Date) return { ok: true, tipo: r[20] === 'NORMAL' ? 'NORMAL' : 'PERIODO', linea: r[11], lineaBaja: r[21], ya: true };
+    const destino = b.destino === 'VEN' ? 'VEN' : 'ENT';
+    const f = String(b.fecha || '').split('-');
+    const fecha = new Date(Number(f[0]), Number(f[1]) - 1, Number(f[2]));
+    const nac = new Date(r[3].getFullYear(), r[3].getMonth(), r[3].getDate());
+    const hoy = new Date();
+    if (isNaN(fecha) || fecha > new Date(hoy.getTime() + 86400000)) throw new Error('FECHA NO VÁLIDA');
+    if (fecha < nac) throw new Error('LA FECHA ES ANTES DEL PARTO');
+    const causa = up_(b.causa);
+    const medio = cierres_().filter(c => c >= nac && c < fecha);
+    const dd = x => Utilities.formatDate(x, 'America/Bogota', 'dd/MM/yy');
+    const fila = i + 2;
+    let tipo, linea = r[11], lineaBaja;
+    if (!medio.length) {
+      tipo = 'PERIODO';
+      linea = String(r[11]).replace('H(' + num + ')', 'Mortinato ' + destino);
+      lineaBaja = 'Corregir el parto del ' + dd(nac) + ': ' + linea + ' (número ' + num + ' perdido, murió en el periodo)';
+      // todas las filas del mismo parto llevan la misma línea
+      const base = String(r[0]).split('#')[0];
+      d.forEach((x, j) => { if (String(x[0]).split('#')[0] === base) sh.getRange(j + 2, 12).setValue(linea); });
+    } else {
+      tipo = 'NORMAL';
+      lineaBaja = 'Muerte ternera ' + num + (causa ? ' ' + causa.charAt(0) + causa.slice(1).toLowerCase() : '') + ' ' + destino;
+    }
+    const estIH = String(r[13] || '');
+    sh.getRange(fila, 18, 1, 6).setValues([[fecha, destino, causa,
+      tipo === 'PERIODO' ? 'MURIO EN EL PERIODO (NUMERO PERDIDO)' : 'NORMAL', lineaBaja, a.operario]]);
+    if (estIH === 'CARGADO') sh.getRange(fila, 14, 1, 2).setValues([['CAMBIÓ DESPUÉS DE CARGADO', 'BAJA ' + dd(fecha) + ' ' + destino]]);
+    sh.getRange(fila, 17).setValue(new Date());
+    return { ok: true, tipo: tipo, linea: linea, lineaBaja: lineaBaja };
+  } finally { lock.releaseLock(); }
 }
 
 /**
@@ -119,7 +196,7 @@ function registrarPartos(codigo, lista) {
           partes.push(txt);
           return [p.id + '#' + (i + 1), new Date(p.creado || Date.now()), p.finca, fecha, madre, i + 1,
                   c.sexo === 'M' ? 'MACHO' : 'HEMBRA', est, c.carne ? 'SI' : (c.vende && c.sexo !== 'M' ? 'DEBIL VEN' : ''), crias.length > 1 ? 'SI' : '',
-                  num, '', up_(p.obs), 'PENDIENTE', '', a.operario, new Date()];
+                  num, '', up_(p.obs), 'PENDIENTE', '', a.operario, new Date(), '', '', '', '', '', ''];
         });
         const linea = 'Parto ' + madre + ' ' + (freemartin ? 'gemelos H y M freemartin' : partes.join(', '));
         filasP.forEach(r => { r[11] = linea; nuevas.push(r); });

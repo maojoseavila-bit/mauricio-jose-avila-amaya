@@ -9,7 +9,7 @@ function doPost(e) {
     const b = JSON.parse(e.postData.contents);
     const f = { entrar: entrar, obtenerVacas: obtenerVacas, guardarServicios: guardarServicios, serviciosFinca: serviciosFinca,
                 obtenerChequeo: obtenerChequeo, guardarChequeo: guardarChequeo,
-                obtenerPartos: obtenerPartos, registrarPartos: registrarPartos }[b.fn];   // PARTO: en Parto.gs (01/01/27)
+                obtenerPartos: obtenerPartos, registrarPartos: registrarPartos, bajaCria: bajaCria }[b.fn];   // PARTO: en Parto.gs (01/01/27)
     if (!f) throw new Error('FUNCION NO VALIDA');
     r = { ok: true, data: f.apply(null, b.args || []) };
   } catch (err) {
