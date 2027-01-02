@@ -495,7 +495,18 @@ async function entrar(codigo) {
     else aviso('Sin señal. Intente de nuevo.');
   }
 }
-$('fincaSel').addEventListener('change', () => { if (typeof cqFechaMano !== 'undefined') cqFechaMano = false; yo.finca = $('fincaSel').value; LS.set('yo', yo); insTodos = false; llenarInsem(); llenarToros(); buscar(); pintarFinca(); verFinca(); $('cqNum').value = ''; cqBuscar(); pintarChq(); pintarProto(); if (typeof parLimpiar === 'function') parLimpiar(); });
+// Al cambiar de finca o de pantalla (Mauricio 01/01/27): buscador vacío, PROTOCOLO plegado y, al cambiar de finca, queda en SERVICIOS.
+// Lo guardado o pendiente de enviar (hist, chqRes, parRes) no se toca.
+function limpiarBuscadores() {
+  $('numero').value = ''; buscar();
+  $('cqNum').value = ''; if (typeof cqCerrarHoja === 'function') cqCerrarHoja();
+  if (typeof parMadre === 'undefined' || !parMadre) { $('parNum').value = ''; $('parSug').innerHTML = ''; }
+  LS.set('protoAbierto', false);
+}
+$('fincaSel').addEventListener('change', () => { if (typeof cqFechaMano !== 'undefined') cqFechaMano = false; yo.finca = $('fincaSel').value; LS.set('yo', yo); insTodos = false;
+  borrador = null; $('confirmar').classList.add('oculto'); $('obs').value = '';   // un servicio sin confirmar era de la otra finca
+  limpiarBuscadores(); modo = 'SER'; LS.set('modo', modo);
+  llenarInsem(); llenarToros(); buscar(); pintarFinca(); verFinca(); cqBuscar(); if (typeof parLimpiar === 'function') parLimpiar(); aplicarModo(); });
 $('btnEntrar').addEventListener('click', () => entrar($('codigo').value));
 $('salir').addEventListener('click', () => {
   if (LS.get('hist', []).some(h => !h.enviado)) return aviso('Hay servicios sin enviar. Espere señal antes de salir.');
@@ -851,7 +862,7 @@ setInterval(() => { enviar(); enviarChq(); }, 60000);
 const CQ_RES = ['OK', 'P-FC', 'VACÍA', 'IUN', 'DESCARTE', 'ABORTO', 'M.E.', 'RX', 'NO PASÓ'];
 const CQ_TRAT = ['PROSTAL', 'PROSTAL NS', 'PROSTAL SERVIR', 'EST+VIT', 'OV', 'OJO AL CELO', 'SINCROGEST', 'LAV', 'EXCEDE',
                  'VETERFLUCINA', 'SUCIA', 'METRITIS', 'RETENCIÓN', 'PIOMETRA', 'QUISTE', 'LACTO'];
-let modo = LS.get('modo', 'SER');
+let modo = 'SER'; LS.set('modo', modo); LS.set('protoAbierto', false);   // al abrir la app: SERVICIOS y PROTOCOLO plegado
 let cqSel = null, cqRes = '', cqTrat = [], cqEnviando = false, cqForzar = false;
 
 function aplicarModo() {
@@ -872,6 +883,7 @@ function aplicarModo() {
 }
 $('modoBox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.m !== modo) limpiarBuscadores();
   modo = b.dataset.m; LS.set('modo', modo); aplicarModo();
   if (modo === 'CHQ') { bajarChq(); enviarChq(); }
   if (modo === 'PAR') { bajarPar(); enviarPar(); }
