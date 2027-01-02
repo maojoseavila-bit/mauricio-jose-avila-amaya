@@ -1134,7 +1134,7 @@ function parProximas() {    // vacas de la finca con parto esperado cerca de la 
 }
 function parBoton(v, cont) {
   const b = document.createElement('button'); b.type = 'button';
-  b.textContent = v.NUMERO + (v['FECHA PROX PARTO'] ? ' · ' + v['FECHA PROX PARTO'].slice(0, 5) : '');
+  b.textContent = v.NUMERO;   // solo el número (Mauricio 01/01/27): la fecha confundía; el parto esperado sale en la ficha
   b.onclick = () => { parMadre = v; $('parNum').value = ''; $('parSug').innerHTML = ''; pintarPar(); };
   cont.appendChild(b);
 }
