@@ -851,6 +851,22 @@ function estadoRed() {
 window.addEventListener('online', () => { estadoRed(); enviar(); enviarChq(); });
 window.addEventListener('offline', estadoRed);
 // al volver a la app (estaba en segundo plano), bajar la base si tiene más de 10 minutos
+// al salir de la app (otra ventana: WhatsApp, cámara...) y volver después de 3 minutos: buscador vacío, SERVICIOS y PROTOCOLO plegado
+// (Mauricio 01/01/27). Si hay un registro a medio llenar no se toca nada.
+let _oculta = 0;
+function aMedioLlenar() {
+  if (!$('confirmar').classList.contains('oculto')) return true;                                   // servicio por confirmar
+  if (modo === 'SER' && $('numero').value.trim() && ($('toro').value || $('obs').value.trim())) return true;
+  if (modo === 'CHQ' && !$('cqModal').classList.contains('oculto')) return true;                   // anotando una vaca del chequeo
+  if (modo === 'PAR' && typeof parMadre !== 'undefined' && parMadre) return true;                  // parto con madre elegida
+  return false;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { _oculta = Date.now(); return; }
+  if (yo && _oculta && Date.now() - _oculta > 180000 && !aMedioLlenar()) {
+    limpiarBuscadores(); modo = 'SER'; LS.set('modo', modo); aplicarModo(); }
+  _oculta = 0;
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && yo && navigator.onLine && Date.now() - LS.get('vacasT', 0) > 600000) { bajarVacas(); verFinca(); }
 });
